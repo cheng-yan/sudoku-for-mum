@@ -157,6 +157,7 @@
       <h2 class="section-title">💾 进度备份</h2>
       <p id="sync-status" class="muted small" style="margin:0"></p>
       <button id="btn-restore" class="small-btn hidden">☁️ 从 Google 表格恢复进度</button>
+      <button id="btn-passcode" class="small-btn hidden">🔒 输入同步密码</button>
       <button id="btn-export" class="small-btn">⬇️ 保存备份文件</button>
       <button id="btn-import" class="small-btn">⬆️ 用备份文件恢复</button>
       <input id="import-file" type="file" accept=".json,application/json" class="hidden">
@@ -184,6 +185,21 @@
       <h2>休息一下</h2>
       <p class="cele-msg">计时已经停了，慢慢来～</p>
       <button id="btn-resume" class="big-btn primary">继续做题</button>
+    </div>
+  </div>
+
+  <!-- 同步密码 -->
+  <div id="passcode" class="overlay hidden">
+    <div class="celebrate-card">
+      <div class="celebrate-emoji">🔒</div>
+      <h2>输入同步密码</h2>
+      <p class="cele-msg small">进度要同步到家里的表格，需要输入一次密码，以后不用再输。<br>不知道密码可以先跳过，照样能玩。</p>
+      <input id="passcode-input" class="passcode-input" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="••••••">
+      <p id="passcode-error" class="passcode-error"></p>
+      <div class="diff-row">
+        <button id="passcode-skip" class="big-btn plain">先跳过</button>
+        <button id="passcode-ok" class="big-btn primary">确定</button>
+      </div>
     </div>
   </div>
 

@@ -2,7 +2,7 @@
 
 import { CONFIG } from './config.js';
 import { rebuildProgress } from './progress.js';
-import { syncEnabled } from './sync.js';
+import { syncEnabled, getCode, confirmSynced } from './sync.js';
 import { saveFamilyMessages } from './messages.js';
 
 // 把两边的记录合在一起（同一局只算一次），再重算进度。
@@ -11,10 +11,18 @@ export function mergeInto(progress, games) {
   return rebuildProgress([...games, ...progress.games]);
 }
 
+export class PasscodeError extends Error {
+  constructor() {
+    super('同步密码不对');
+    this.name = 'PasscodeError';
+  }
+}
+
 // 从表格读回全部记录，顺便读家人写的鼓励留言
 export async function fetchSheetGames() {
   if (!syncEnabled()) throw new Error('还没有连接 Google 表格');
-  const res = await fetch(`${CONFIG.sheetUrl}?action=export&t=${Date.now()}`);
+  const code = encodeURIComponent(getCode());
+  const res = await fetch(`${CONFIG.sheetUrl}?action=export&code=${code}&t=${Date.now()}`);
   const text = await res.text();
   let data;
   try {
@@ -22,7 +30,9 @@ export async function fetchSheetGames() {
   } catch {
     throw new Error('表格接口是旧版本，请先按说明更新 Apps Script');
   }
+  if (data.error === 'passcode') throw new PasscodeError();
   if (!data.ok || !Array.isArray(data.games)) throw new Error(data.error || '表格返回的数据不对');
+  confirmSynced(data.games.map((g) => g.id));
   if (Array.isArray(data.messages)) saveFamilyMessages(data.messages);
   return data.games;
 }
