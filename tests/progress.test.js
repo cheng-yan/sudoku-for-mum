@@ -93,3 +93,23 @@ test('统计和时间格式', () => {
   assert.equal(formatTime(65), '1:05');
   assert.equal(formatTime(3725), '1:02:05');
 });
+
+test('恢复：重放记录得到同样的经验和徽章，重复的只算一次', async () => {
+  const { rebuildProgress } = await import('../js/progress.js');
+  let p = emptyProgress();
+  p = play(p, '2026-12-10', { hints: 0, mistakes: 0, daily: true });
+  p = play(p, '2026-12-11', { difficulty: 'hard' });
+  p = play(p, '2026-12-12');
+  const shuffled = [p.games[2], p.games[0], p.games[1], p.games[0]];
+  const r = rebuildProgress(shuffled);
+  assert.equal(r.games.length, 3);
+  assert.equal(r.xp, p.xp);
+  assert.deepEqual(r.badges, p.badges);
+  assert.equal(currentStreak(r, '2026-12-12'), 3);
+});
+
+test('恢复：跳过坏数据', async () => {
+  const { rebuildProgress } = await import('../js/progress.js');
+  const r = rebuildProgress([null, { time: 'x', difficulty: 'easy' }, { time: '2026-12-10T02:00:00Z' }]);
+  assert.equal(r.games.length, 0);
+});

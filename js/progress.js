@@ -176,3 +176,31 @@ export function formatTime(sec) {
   const ss = String(s).padStart(2, '0');
   return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
+
+/**
+ * 用一组通关记录重新算出全部进度（经验、徽章）。
+ * 用于从表格或备份文件恢复：按时间顺序重放一遍，结果和当初一模一样。
+ */
+export function rebuildProgress(games) {
+  const seen = new Set();
+  const list = games
+    .filter((g) => g && g.time && g.difficulty && !Number.isNaN(Date.parse(g.time)))
+    .sort((a, b) => Date.parse(a.time) - Date.parse(b.time))
+    .filter((g) => {
+      const t = Date.parse(g.time);
+      if (seen.has(t)) return false;
+      seen.add(t);
+      return true;
+    });
+  let p = emptyProgress();
+  for (const g of list) {
+    p = recordWin(p, {
+      difficulty: g.difficulty,
+      daily: !!g.daily,
+      seconds: Number(g.seconds) || 0,
+      hints: Number(g.hints) || 0,
+      mistakes: Number(g.mistakes) || 0,
+    }, new Date(g.time)).progress;
+  }
+  return p;
+}

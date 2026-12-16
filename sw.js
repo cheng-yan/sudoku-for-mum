@@ -1,5 +1,5 @@
 // 离线可玩：先走网络拿最新版本，断网时用缓存
-const CACHE = 'naini-sudoku-v1';
+const CACHE = 'naini-sudoku-v2';
 const FILES = [
   './',
   'index.html',
@@ -9,10 +9,13 @@ const FILES = [
   'js/sudoku.js',
   'js/progress.js',
   'js/sync.js',
+  'js/backup.js',
   'manifest.webmanifest',
   'icons/icon.svg',
   'icons/icon-192.png',
   'icons/icon-512.png',
+  'icons/icon-maskable-512.png',
+  'icons/apple-touch-icon.png',
 ];
 
 self.addEventListener('install', (e) => {

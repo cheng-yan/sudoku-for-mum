@@ -7,6 +7,9 @@ import {
   longestStreak, statsByDifficulty, weekCount, playedDays, dailyDays, formatTime,
 } from './progress.js';
 import { enqueue, flush, syncEnabled, pendingCount } from './sync.js';
+import { mergeInto, fetchSheetGames, downloadBackup, readBackupFile } from './backup.js';
+
+const APP_VERSION = '2026-12-16';
 
 const KEYS = {
   current: 'sudoku.current',
@@ -32,7 +35,7 @@ function save(key, value) {
   }
 }
 
-let settings = { showErrors: true, showTimer: true, autoNotes: true, size: 'normal', ...load(KEYS.settings, {}) };
+let settings = { showErrors: true, showTimer: true, autoNotes: true, size: 'normal', theme: 'warm', ...load(KEYS.settings, {}) };
 let progress = { ...emptyProgress(), ...load(KEYS.progress, {}) };
 let game = load(KEYS.current, null);
 let selected = -1;
@@ -512,8 +515,15 @@ $('cal-next').addEventListener('click', () => {
 
 // ---------------- 设置 ----------------
 
+const THEME_COLOR = { warm: '#c2562b', green: '#3f7d3a', dark: '#1b1916', contrast: '#0b4fa8' };
+
 function applySettings() {
-  document.documentElement.classList.toggle('size-large', settings.size === 'large');
+  const root = document.documentElement;
+  root.classList.toggle('size-large', settings.size === 'large');
+  root.classList.toggle('size-xlarge', settings.size === 'xlarge');
+  if (settings.theme && settings.theme !== 'warm') root.dataset.theme = settings.theme;
+  else delete root.dataset.theme;
+  document.querySelector('meta[name="theme-color"]').content = THEME_COLOR[settings.theme] || THEME_COLOR.warm;
   save(KEYS.settings, settings);
 }
 
@@ -522,12 +532,19 @@ function renderSettings() {
   $('set-timer').checked = settings.showTimer;
   $('set-autonotes').checked = settings.autoNotes;
   document.querySelectorAll('.seg button').forEach((b) => b.classList.toggle('on', b.dataset.size === settings.size));
+  document.querySelectorAll('.theme-btn').forEach((b) => b.classList.toggle('on', b.dataset.theme === (settings.theme || 'warm')));
+  const n = progress.games.length;
   if (syncEnabled()) {
-    const n = pendingCount();
-    $('sync-status').textContent = n ? `☁️ 已连接 Google 表格，还有 ${n} 局等有网时上传` : '☁️ 已连接 Google 表格，记录都已上传';
+    const pending = pendingCount();
+    $('sync-status').textContent = pending
+      ? `本机有 ${n} 局记录。已连接 Google 表格，还有 ${pending} 局等有网时上传。`
+      : `本机有 ${n} 局记录，都已备份到 Google 表格。换手机或清了浏览器数据，点下面就能恢复。`;
   } else {
-    $('sync-status').textContent = '💾 进度保存在这台设备上';
+    $('sync-status').textContent = `本机有 ${n} 局记录。可以保存一个备份文件，换手机时用它恢复。`;
   }
+  $('btn-restore').classList.toggle('hidden', !syncEnabled());
+  renderInstall();
+  $('app-version').textContent = `版本 ${APP_VERSION}`;
 }
 
 $('set-errors').addEventListener('change', (e) => { settings.showErrors = e.target.checked; applySettings(); });
@@ -538,6 +555,131 @@ document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('clic
   applySettings();
   renderSettings();
 }));
+document.querySelectorAll('.theme-btn').forEach((b) => b.addEventListener('click', () => {
+  settings.theme = b.dataset.theme;
+  applySettings();
+  renderSettings();
+}));
+
+// ---------------- 提示条 ----------------
+
+let toastTimer = null;
+function toast(text, action = null, ms = 4000) {
+  const el = $('toast');
+  el.textContent = text;
+  if (action) {
+    const btn = document.createElement('button');
+    btn.textContent = action.label;
+    btn.addEventListener('click', action.onClick);
+    el.appendChild(btn);
+  }
+  el.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  if (ms) toastTimer = setTimeout(() => el.classList.add('hidden'), ms);
+}
+
+// ---------------- 备份和恢复 ----------------
+
+function applyRestored(next, source) {
+  const added = next.games.length - progress.games.length;
+  progress = next;
+  save(KEYS.progress, progress);
+  renderSettings();
+  toast(added > 0 ? `已从${source}恢复 ${added} 局记录 🎉` : `${source}里没有新的记录，进度已经是最新的`);
+}
+
+$('btn-restore').addEventListener('click', async () => {
+  const btn = $('btn-restore');
+  btn.disabled = true;
+  btn.textContent = '☁️ 正在读取表格……';
+  try {
+    const games = await fetchSheetGames();
+    applyRestored(mergeInto(progress, games), '表格');
+  } catch (e) {
+    toast(navigator.onLine ? `恢复失败：${e.message}` : '没有网络，连上网再试试', null, 6000);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '☁️ 从 Google 表格恢复进度';
+  }
+});
+
+$('btn-export').addEventListener('click', () => {
+  downloadBackup(progress);
+  toast('备份文件已保存，可以发到微信或存到网盘里');
+});
+$('btn-import').addEventListener('click', () => $('import-file').click());
+$('import-file').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const games = await readBackupFile(file);
+    applyRestored(mergeInto(progress, games), '备份文件');
+  } catch (err) {
+    toast(err.message, null, 6000);
+  }
+});
+
+// 新手机、或者浏览器数据被清了：本机没有记录时，自动从表格找回来
+async function autoRestore() {
+  if (progress.games.length || !syncEnabled() || !navigator.onLine) return;
+  try {
+    const games = await fetchSheetGames();
+    if (!games.length || progress.games.length) return;
+    progress = mergeInto(progress, games);
+    save(KEYS.progress, progress);
+    if ($('home').classList.contains('active')) renderHome();
+    toast(`欢迎回来！已找回 ${progress.games.length} 局记录 🎉`);
+  } catch {
+    // 安静失败，设置页里还能手动恢复
+  }
+}
+
+// ---------------- 放到桌面（PWA） ----------------
+
+let installEvent = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installEvent = e;
+  renderInstall();
+});
+window.addEventListener('appinstalled', () => {
+  installEvent = null;
+  renderInstall();
+});
+
+function isStandalone() {
+  return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+}
+
+function renderInstall() {
+  const card = $('install-card');
+  if (isStandalone()) {
+    card.classList.add('hidden');
+    return;
+  }
+  card.classList.remove('hidden');
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let steps;
+  if (ios) {
+    steps = ['用 <b>Safari</b> 打开这个网页', '点屏幕下方的分享按钮（方框带向上箭头）', '往下找，点 <b>“添加到主屏幕”</b>', '点右上角 <b>“添加”</b>'];
+  } else if (installEvent) {
+    steps = ['点下面的按钮', '在弹出的框里点 <b>“安装”</b>'];
+  } else {
+    steps = ['用 <b>Chrome</b> 打开这个网页', '点右上角的 <b>⋮</b>', '点 <b>“添加到主屏幕”</b> 或 <b>“安装应用”</b>'];
+  }
+  $('install-steps').innerHTML = steps.map((t) => `<li>${t}</li>`).join('');
+  $('btn-install').classList.toggle('hidden', !installEvent);
+}
+
+$('btn-install').addEventListener('click', async () => {
+  if (!installEvent) return;
+  installEvent.prompt();
+  await installEvent.userChoice.catch(() => {});
+  installEvent = null;
+  renderInstall();
+});
 
 // ---------------- 确认框 ----------------
 
@@ -608,6 +750,20 @@ applySettings();
 show('home');
 flush();
 
+autoRestore();
+
+// 浏览器空间紧张时，尽量别删掉我们的进度
+if (navigator.storage && navigator.storage.persist) {
+  navigator.storage.persist().catch(() => {});
+}
+
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').catch(() => {});
+  // 有新版本时提示刷新（正在做题时不打断）
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return;
+    if (game && !game.done && $('game').classList.contains('active')) return;
+    toast('数独有新版本了', { label: '刷新', onClick: () => location.reload() }, 0);
+  });
 }

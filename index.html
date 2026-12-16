@@ -9,7 +9,7 @@
   <title>奶妮数独</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -122,20 +122,44 @@
       <div></div>
     </div>
     <div class="card settings">
+      <div class="setting stack">
+        <span>字体大小</span>
+        <div class="seg" style="margin-top:10px">
+          <button data-size="normal" style="flex:1">大</button>
+          <button data-size="large" style="flex:1">特大</button>
+          <button data-size="xlarge" style="flex:1">超大</button>
+        </div>
+      </div>
+      <div class="setting stack">
+        <span>颜色</span>
+        <div class="themes">
+          <button class="theme-btn" data-theme="warm" style="background:#fbf6ee;color:#2a2118"><span class="sw" style="background:#c2562b"></span>暖色</button>
+          <button class="theme-btn" data-theme="green" style="background:#e6f0e0;color:#1f2a1c"><span class="sw" style="background:#3f7d3a"></span>护眼</button>
+          <button class="theme-btn" data-theme="dark" style="background:#1b1916;color:#f2ebe1"><span class="sw" style="background:#e07a4a"></span>夜间</button>
+          <button class="theme-btn" data-theme="contrast" style="background:#fff;color:#000;border-color:#000"><span class="sw" style="background:#0b4fa8"></span>高对比</button>
+        </div>
+      </div>
       <label class="setting"><span>填错的数字标成红色</span><input type="checkbox" id="set-errors"></label>
       <label class="setting"><span>显示计时</span><input type="checkbox" id="set-timer"></label>
       <label class="setting"><span>填数后自动清除相关笔记</span><input type="checkbox" id="set-autonotes"></label>
-      <div class="setting">
-        <span>字体大小</span>
-        <div class="seg">
-          <button data-size="normal">大</button>
-          <button data-size="large">特大</button>
-        </div>
-      </div>
     </div>
+
+    <div id="install-card" class="card hidden">
+      <h2 class="section-title">📱 放到手机桌面</h2>
+      <p class="muted small" style="margin:0">放到桌面后，像普通 App 一样一点就开，没网也能玩。</p>
+      <ol id="install-steps" class="install-steps"></ol>
+      <button id="btn-install" class="small-btn hidden">一键添加到桌面</button>
+    </div>
+
     <div class="card">
-      <p id="sync-status" class="muted"></p>
+      <h2 class="section-title">💾 进度备份</h2>
+      <p id="sync-status" class="muted small" style="margin:0"></p>
+      <button id="btn-restore" class="small-btn hidden">☁️ 从 Google 表格恢复进度</button>
+      <button id="btn-export" class="small-btn">⬇️ 保存备份文件</button>
+      <button id="btn-import" class="small-btn">⬆️ 用备份文件恢复</button>
+      <input id="import-file" type="file" accept=".json,application/json" class="hidden">
     </div>
+    <p id="app-version" class="muted small center"></p>
   </section>
 
   <!-- 通关庆祝 -->
@@ -161,6 +185,8 @@
       </div>
     </div>
   </div>
+
+  <div id="toast" class="toast hidden"></div>
 
   <script type="module" src="js/app.js"></script>
 </body>
