@@ -9,7 +9,7 @@ import {
 import { enqueue, flush, syncEnabled, pendingCount } from './sync.js';
 import { mergeInto, fetchSheetGames, downloadBackup, readBackupFile } from './backup.js';
 
-const APP_VERSION = '2026-12-16';
+const APP_VERSION = '2026-12-16b';
 
 const KEYS = {
   current: 'sudoku.current',
@@ -538,7 +538,7 @@ function renderSettings() {
     const pending = pendingCount();
     $('sync-status').textContent = pending
       ? `本机有 ${n} 局记录。已连接 Google 表格，还有 ${pending} 局等有网时上传。`
-      : `本机有 ${n} 局记录，都已备份到 Google 表格。换手机或清了浏览器数据，点下面就能恢复。`;
+      : `本机有 ${n} 局记录，都已备份到 Google 表格。iPad、iPhone 等设备打开时会自动同步。`;
   } else {
     $('sync-status').textContent = `本机有 ${n} 局记录。可以保存一个备份文件，换手机时用它恢复。`;
   }
@@ -620,20 +620,39 @@ $('import-file').addEventListener('change', async (e) => {
   }
 });
 
-// 新手机、或者浏览器数据被清了：本机没有记录时，自动从表格找回来
-async function autoRestore() {
-  if (progress.games.length || !syncEnabled() || !navigator.onLine) return;
+// 多台设备（比如 iPad 和 iPhone）共用一份进度：
+// 打开 app、或者切回 app 时，把表格里其他设备的记录合并进来
+let lastPull = 0;
+let pulling = false;
+
+async function pullFromSheet(force = false) {
+  if (!syncEnabled() || !navigator.onLine || pulling) return;
+  if (!force && Date.now() - lastPull < 60 * 1000) return;
+  pulling = true;
+  lastPull = Date.now();
   try {
     const games = await fetchSheetGames();
-    if (!games.length || progress.games.length) return;
-    progress = mergeInto(progress, games);
+    const before = progress.games.length;
+    const merged = mergeInto(progress, games);
+    const added = merged.games.length - before;
+    if (added <= 0) return;
+    progress = merged;
     save(KEYS.progress, progress);
     if ($('home').classList.contains('active')) renderHome();
-    toast(`欢迎回来！已找回 ${progress.games.length} 局记录 🎉`);
+    if ($('progress').classList.contains('active')) renderProgress();
+    if ($('settings').classList.contains('active')) renderSettings();
+    toast(`已同步其他设备上的 ${added} 局记录 ☁️`);
   } catch {
-    // 安静失败，设置页里还能手动恢复
+    // 安静失败，下次打开再试；设置页里还能手动恢复
+  } finally {
+    pulling = false;
   }
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) pullFromSheet();
+});
+window.addEventListener('online', () => pullFromSheet(true));
 
 // ---------------- 放到桌面（PWA） ----------------
 
@@ -750,7 +769,7 @@ applySettings();
 show('home');
 flush();
 
-autoRestore();
+pullFromSheet(true);
 
 // 浏览器空间紧张时，尽量别删掉我们的进度
 if (navigator.storage && navigator.storage.persist) {
