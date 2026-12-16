@@ -187,7 +187,8 @@ export function rebuildProgress(games) {
     .filter((g) => g && g.time && g.difficulty && !Number.isNaN(Date.parse(g.time)))
     .sort((a, b) => Date.parse(a.time) - Date.parse(b.time))
     .filter((g) => {
-      const t = Date.parse(g.time);
+      // 按秒去重：表格里存的时间可能丢了毫秒
+      const t = Math.floor(Date.parse(g.time) / 1000);
       if (seen.has(t)) return false;
       seen.add(t);
       return true;

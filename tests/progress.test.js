@@ -113,3 +113,10 @@ test('恢复：跳过坏数据', async () => {
   const r = rebuildProgress([null, { time: 'x', difficulty: 'easy' }, { time: '2026-12-10T02:00:00Z' }]);
   assert.equal(r.games.length, 0);
 });
+
+test('恢复：表格丢了毫秒的同一局不会算两次', async () => {
+  const { rebuildProgress } = await import('../js/progress.js');
+  const local = { time: '2026-12-16T03:00:00.654Z', difficulty: 'easy', seconds: 300, hints: 0, mistakes: 0 };
+  const sheet = { ...local, time: '2026-12-16T03:00:00.000Z' };
+  assert.equal(rebuildProgress([local, sheet]).games.length, 1);
+});
