@@ -1,5 +1,5 @@
 // 离线可玩：先走网络拿最新版本，断网时用缓存
-const CACHE = 'naini-sudoku-v6';
+const CACHE = 'naini-sudoku-v7';
 const FILES = [
   './',
   'index.html',
