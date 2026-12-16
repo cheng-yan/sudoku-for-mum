@@ -59,12 +59,15 @@ function doGet(e) {
   const last = sheet.getLastRow();
   const games = [];
   if (last > 1) {
-    const rows = sheet.getRange(2, 1, last - 1, HEADERS.length).getValues();
+    const range = sheet.getRange(2, 1, last - 1, HEADERS.length);
+    const rows = range.getValues();
+    // 时间按表格里显示的文字来读，再按表格的时区换算，避免脚本时区和表格时区不同时差几个小时
+    const shown = range.getDisplayValues();
     const diffKey = {};
     Object.keys(DIFF_LABEL).forEach(function (k) { diffKey[DIFF_LABEL[k]] = k; });
     rows.forEach(function (r, i) {
       if (r[12] === '测试') return;
-      const finished = toDate_(r[1], r[0], i);
+      const finished = toDate_(shown[i][1], shown[i][0], i) || toDate_(r[1], r[0], i);
       if (!finished) return;
       games.push({
         time: finished.toISOString(),

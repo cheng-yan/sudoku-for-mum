@@ -9,7 +9,7 @@ import {
 import { enqueue, flush, syncEnabled, pendingCount } from './sync.js';
 import { mergeInto, fetchSheetGames, downloadBackup, readBackupFile } from './backup.js';
 
-const APP_VERSION = '2026-12-16c';
+const APP_VERSION = '2026-12-16d';
 
 const KEYS = {
   current: 'sudoku.current',
@@ -364,7 +364,8 @@ function checkWin() {
   saveGame();
 
   // 昨天开的每日一题今天才做完，就当普通一局算
-  const result = recordWin(progress, { ...game, daily: game.daily && game.dateKey === dateKey() });
+  const id = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
+  const result = recordWin(progress, { ...game, id, daily: game.daily && game.dateKey === dateKey() });
   progress = result.progress;
   save(KEYS.progress, progress);
 
@@ -582,6 +583,13 @@ function toast(text, action = null, ms = 4000) {
 
 function applyRestored(next, source, found) {
   const added = next.games.length - progress.games.length;
+  if (added < 0) {
+    progress = next;
+    save(KEYS.progress, progress);
+    renderSettings();
+    toast(`去掉了 ${-added} 局重复记录，现在一共 ${progress.games.length} 局 ✅`, null, 6000);
+    return;
+  }
   progress = next;
   save(KEYS.progress, progress);
   renderSettings();
@@ -636,6 +644,12 @@ async function pullFromSheet(force = false) {
     const before = progress.games.length;
     const merged = mergeInto(progress, games);
     const added = merged.games.length - before;
+    if (added < 0 || merged.xp !== progress.xp) {
+      // 之前重复算进来的局被去掉了：静默修正
+      progress = merged;
+      save(KEYS.progress, progress);
+      if ($('home').classList.contains('active')) renderHome();
+    }
     if (added <= 0) return;
     progress = merged;
     save(KEYS.progress, progress);
