@@ -4,9 +4,10 @@ import { CONFIG } from './config.js';
 import { rebuildProgress } from './progress.js';
 import { syncEnabled } from './sync.js';
 
-// 把两边的记录合在一起（同一时刻完成的只算一次），再重算进度
+// 把两边的记录合在一起（同一局只算一次），再重算进度。
+// 表格 / 备份文件里的放前面，它们带 ID，也是大家共用的那份。
 export function mergeInto(progress, games) {
-  return rebuildProgress([...progress.games, ...games]);
+  return rebuildProgress([...games, ...progress.games]);
 }
 
 export async function fetchSheetGames() {

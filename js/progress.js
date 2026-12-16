@@ -129,6 +129,7 @@ export function recordWin(progress, game, now = new Date()) {
   if (game.daily && !alreadyDaily) xp += 10;
 
   const record = {
+    ...(game.id ? { id: game.id } : {}),
     date: today,
     time: now.toISOString(),
     difficulty: game.difficulty,
@@ -177,25 +178,41 @@ export function formatTime(sec) {
   return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
+// 两条记录是不是同一局：都有 ID 就比 ID；否则比“难度、用时、提示、填错、每日一题”。
+// 不比完成时间，因为表格读回来的时间可能因为时区差几个小时。
+function sameGame(a, b) {
+  if (a.id && b.id) return a.id === b.id;
+  return a.difficulty === b.difficulty
+    && Number(a.seconds) === Number(b.seconds)
+    && Number(a.hints) === Number(b.hints)
+    && Number(a.mistakes) === Number(b.mistakes)
+    && !!a.daily === !!b.daily;
+}
+
+/**
+ * 去掉重复的局。排在前面的优先保留，但有 ID 的记录会替换掉没 ID 的同一局。
+ */
+export function uniqueGames(games) {
+  const out = [];
+  for (const g of games) {
+    if (!g || !g.time || !g.difficulty || Number.isNaN(Date.parse(g.time))) continue;
+    const k = out.findIndex((o) => sameGame(o, g));
+    if (k === -1) out.push(g);
+    else if (g.id && !out[k].id) out[k] = g;
+  }
+  return out;
+}
+
 /**
  * 用一组通关记录重新算出全部进度（经验、徽章）。
- * 用于从表格或备份文件恢复：按时间顺序重放一遍，结果和当初一模一样。
+ * 用于同步和恢复：去重后按时间顺序重放一遍。
  */
 export function rebuildProgress(games) {
-  const seen = new Set();
-  const list = games
-    .filter((g) => g && g.time && g.difficulty && !Number.isNaN(Date.parse(g.time)))
-    .sort((a, b) => Date.parse(a.time) - Date.parse(b.time))
-    .filter((g) => {
-      // 按秒去重：表格里存的时间可能丢了毫秒
-      const t = Math.floor(Date.parse(g.time) / 1000);
-      if (seen.has(t)) return false;
-      seen.add(t);
-      return true;
-    });
+  const list = uniqueGames(games).sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
   let p = emptyProgress();
   for (const g of list) {
     p = recordWin(p, {
+      id: g.id,
       difficulty: g.difficulty,
       daily: !!g.daily,
       seconds: Number(g.seconds) || 0,

@@ -120,3 +120,28 @@ test('恢复：表格丢了毫秒的同一局不会算两次', async () => {
   const sheet = { ...local, time: '2026-12-16T03:00:00.000Z' };
   assert.equal(rebuildProgress([local, sheet]).games.length, 1);
 });
+
+test('同步：iPad 的场景，本机旧记录 + 表格记录（时间差了几小时）合起来还是 3 局', async () => {
+  const { rebuildProgress } = await import('../js/progress.js');
+  const g = (time, seconds, extra = {}) => ({ time, difficulty: 'easy', seconds, hints: 0, mistakes: 1, ...extra });
+  // 表格里的 3 局（带 ID，时间被时区偏移了 13 小时）
+  const sheet = [
+    g('2026-12-15T17:10:24Z', 352, { daily: true, id: 'a' }),
+    g('2026-12-15T18:08:47Z', 377, { daily: true, id: 'b' }),
+    g('2026-12-15T20:58:38Z', 363, { id: 'c', mistakes: 3 }),
+  ];
+  // iPad 本机：自己的 2 局（没 ID，时间准确）+ 上次错误合并进来的 3 局
+  const local = [
+    g('2026-12-16T07:08:47.300Z', 377, { daily: true }),
+    g('2026-12-16T09:58:38.100Z', 363, { mistakes: 3 }),
+    ...sheet.map((x) => ({ ...x, time: '2026-12-16T01:00:00Z' })),
+  ];
+  const p = rebuildProgress([...sheet, ...local]);
+  assert.equal(p.games.length, 3);
+  assert.deepEqual(p.games.map((x) => x.id).sort(), ['a', 'b', 'c']);
+});
+
+test('同步：新记录带上 ID，重放后 ID 还在', () => {
+  const r = recordWin(emptyProgress(), { id: 'xyz', difficulty: 'easy', seconds: 100, hints: 0, mistakes: 0 }, at('2026-12-16'));
+  assert.equal(r.record.id, 'xyz');
+});
