@@ -4,12 +4,16 @@
   "lang": "zh-CN",
   "start_url": "./",
   "scope": "./",
+  "id": "./",
+  "description": "给奶妮的数独：每日一题、连续打卡、徽章",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#fbf6ee",
   "theme_color": "#c2562b",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
     { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
   ]
 }

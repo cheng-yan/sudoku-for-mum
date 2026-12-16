@@ -48,9 +48,36 @@ function doPost(e) {
   }
 }
 
-// 用浏览器打开网页应用网址时显示这个，方便确认部署成功
-function doGet() {
-  return ContentService.createTextOutput('奶妮数独同步接口正常 ✅');
+// 用浏览器打开网页应用网址时显示“正常”，方便确认部署成功。
+// 加上 ?action=export 时，把全部记录发回给 app，用来换手机后恢复进度。
+function doGet(e) {
+  const action = e && e.parameter && e.parameter.action;
+  if (action !== 'export') {
+    return ContentService.createTextOutput('奶妮数独同步接口正常 ✅');
+  }
+  const sheet = getSheet_();
+  const last = sheet.getLastRow();
+  const games = [];
+  if (last > 1) {
+    const rows = sheet.getRange(2, 1, last - 1, HEADERS.length).getValues();
+    const diffKey = {};
+    Object.keys(DIFF_LABEL).forEach(function (k) { diffKey[DIFF_LABEL[k]] = k; });
+    rows.forEach(function (r) {
+      const finished = r[1];
+      if (!(finished instanceof Date) || isNaN(finished.getTime())) return;
+      if (r[12] === '测试') return;
+      games.push({
+        time: finished.toISOString(),
+        difficulty: diffKey[r[2]] || r[2],
+        daily: r[3] === '是',
+        seconds: Number(r[5]) || 0,
+        hints: Number(r[6]) || 0,
+        mistakes: Number(r[7]) || 0,
+        id: String(r[13] || ''),
+      });
+    });
+  }
+  return json_({ ok: true, games: games });
 }
 
 function getSheet_() {
