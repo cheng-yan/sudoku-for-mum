@@ -1,5 +1,5 @@
-// 通关时显示的鼓励话。
-// 家人在 Google 表格的“留言”工作表里写的话会优先显示；没有的时候用下面这些。
+// Encouragement shown when a game is won.
+// Messages the family writes in the sheet's 留言 tab come first; these are the defaults.
 
 export const DEFAULT_MESSAGES = [
   '奶妮，又做完一局，真厉害！',
@@ -42,7 +42,7 @@ export function familyMessages() {
 
 const LAST_KEY = 'sudoku.lastMessage';
 
-// 随机挑一句。家人写的话有的话，大多数时候用家人写的；尽量不和上一次重复。
+// Pick one at random, mostly from the family's messages when there are any, avoiding an immediate repeat.
 export function pickMessage(rand = Math.random) {
   const family = familyMessages();
   const pool = family.length && rand() < 0.75 ? family : [...family, ...DEFAULT_MESSAGES];

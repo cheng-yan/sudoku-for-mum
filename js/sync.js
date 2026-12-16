@@ -1,6 +1,6 @@
-// 把每局通关记录同步到 Google Sheet（Apps Script 网页应用）。
-// 先进队列，存在本机；发送后先留在队列里，等从表格读回来确认真的写进去了才删掉。
-// 这样断网、密码不对的时候都不会丢记录。
+// Syncs each finished game to the Google Sheet (Apps Script web app).
+// Games are queued locally and stay queued after sending until a sheet export confirms them,
+// so nothing is lost when offline or when the passcode is wrong.
 
 import { CONFIG } from './config.js';
 
@@ -27,7 +27,7 @@ export function pendingCount() {
   return loadQueue().length;
 }
 
-// 同步密码：在 Apps Script 的“脚本属性”里设置，每台设备输入一次就记住
+// Sync passcode: set in the Apps Script properties; each device enters it once
 export function getCode() {
   return localStorage.getItem(CODE_KEY) || '';
 }
@@ -50,7 +50,7 @@ export function enqueue(record, extra = {}) {
   flush();
 }
 
-// 表格里已经有的 ID，从队列里去掉
+// Drop queued games whose IDs are already in the sheet
 export function confirmSynced(ids) {
   const have = new Set(ids.filter(Boolean));
   saveQueue(loadQueue().filter((x) => !have.has(x.id)));
@@ -63,7 +63,7 @@ export async function flush() {
   flushing = true;
   try {
     for (const item of loadQueue()) {
-      // text/plain 不会触发跨域预检；Apps Script 用 id 去重，所以重发也不会多写一行
+      // text/plain avoids a CORS preflight; Apps Script dedupes by id, so resending is safe
       await fetch(CONFIG.sheetUrl, {
         method: 'POST',
         mode: 'no-cors',
@@ -72,7 +72,7 @@ export async function flush() {
       });
     }
   } catch {
-    // 断网或出错：留在队列里，下次再发
+    // Offline or failed: keep it queued and retry later
   } finally {
     flushing = false;
   }

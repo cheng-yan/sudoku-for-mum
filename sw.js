@@ -1,4 +1,4 @@
-// 离线可玩：先走网络拿最新版本，断网时用缓存
+// Offline support: network first for the latest version, cache when offline
 const CACHE = 'naini-sudoku-v8';
 const FILES = [
   './',

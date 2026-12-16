@@ -1,8 +1,8 @@
-// 按“人会用的解题技巧”给题目评级：
-//   1 = 只用唯一数（显性 / 隐性唯一）就能解出来
-//   2 = 还要用区块排除、数对
-//   3 = 还要用三数组、X-Wing
-//   4 = 以上技巧都解不出（需要更难的方法或者猜）
+// Grades a puzzle by the human solving techniques it needs:
+//   1 = naked and hidden singles only
+//   2 = also locked candidates and pairs
+//   3 = also triples and X-Wing
+//   4 = not solvable with the above (needs harder techniques or guessing)
 
 import { PEERS, rowOf, colOf, boxOf } from './sudoku.js';
 
@@ -30,7 +30,7 @@ function popcount(n) {
   return c;
 }
 
-/** 根据已填的数算每格候选数（位掩码，第 1~9 位） */
+/** Candidate bitmask (bits 1-9) for every empty cell, from the current values */
 export function candidates(values) {
   const cand = new Array(81).fill(0);
   for (let i = 0; i < 81; i++) {
@@ -84,7 +84,7 @@ export function grade(puzzle, out = null) {
     return progress;
   }
 
-  // 第 2 级：区块排除（宫 → 行列、行列 → 宫）、显性数对、隐性数对
+  // Level 2: locked candidates (pointing and claiming), naked and hidden pairs
   function level2() {
     let changed = false;
     const elim = (cells, mask) => {
@@ -111,7 +111,7 @@ export function grade(puzzle, out = null) {
     return changed;
   }
 
-  // 显性 / 隐性 n 数组
+  // Naked / hidden subsets of size n
   function subsets(n) {
     let changed = false;
     for (const u of UNITS) {
@@ -141,7 +141,7 @@ export function grade(puzzle, out = null) {
     return changed;
   }
 
-  // 第 3 级：三数组、X-Wing
+  // Level 3: triples and X-Wing
   function level3() {
     if (subsets(3)) return true;
     let changed = false;

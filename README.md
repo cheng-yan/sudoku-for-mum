@@ -1,51 +1,55 @@
-# 奶妮数独
+# 奶妮数独 (Sudoku for Mum)
 
-给妈妈做的数独网页 app。纯 HTML/CSS/JS，不用编译，部署在 GitHub Pages 上，手机、平板、电脑都能玩。
+A sudoku web app made for mum. Plain HTML/CSS/JS with no build step, hosted on GitHub Pages, and playable on phones, tablets and computers. The user interface is in Chinese.
 
-## 有什么
+## Features
 
-- **三个难度**：按解题技巧来分。简单只用唯一数就能解；中等要用区块排除、数对；困难给的数更少，可能要用到三数组、X-Wing。题目在本机现场生成，保证只有唯一解。
-- **好看清楚**：大字、大按钮；选中格子时，同行、同列、同宫和相同数字都会高亮。
-- **好用**：笔记（候选数）、一键填笔记、撤销、擦除、提示、暂停（切出 app 也会自动停表）；填错的数字标红（可在设置里关掉）；数字键上显示还剩几个。
-- **自动保存**：中途退出，下次打开点“继续上一局”。
-- **每日一题**：每天一道，所有人同一天拿到同一道题。
-- **进度和动力**：
-  - 🔥 连续打卡天数，每周有 1 次补签：漏玩一天不会断
-  - 📅 日历，玩过的日子打 ✓，做了每日一题打 ⭐
-  - ⭐ 经验和等级（数独新手 → 数独宗师）
-  - 🎯 每周目标：一周完成 5 局
-  - 🏅 14 个徽章：第一次通关、连续 7 天、不用提示、挑战困难……
-  - 📊 每个难度的完成局数、最快和平均用时
-  - 🎉 通关时放彩带，说一句鼓励的话。家人可以在表格的“留言”工作表里写自己的话
-- **同步到 Google 表格**（可选）：每完成一局写一行，你在表格里就能看到妈妈每天玩了没有。设置方法见 [docs/google-sheet-setup.md](docs/google-sheet-setup.md)。
-- **字号和颜色**：大 / 特大 / 超大三档字号；暖色、护眼绿、夜间、高对比四种配色。
-- **进度备份**：换手机或清了浏览器数据，自动从 Google 表格找回进度；也可以手动保存 / 读取备份文件。
-- **可以加到手机桌面**（PWA），断网也能玩；设置页里有安装步骤；有新版本时会提示刷新。
+- **Three difficulties, graded by technique.** Easy needs only singles; medium needs locked candidates or pairs; hard gives fewer clues and may need triples or X-Wing. Puzzles are generated on the device and always have a unique solution.
+- **Easy to read.** Large text and buttons. Selecting a cell highlights its row, column, box and matching digits.
+- **Helpful tools.** Notes, one-tap fill notes, undo, erase, hints and pause (the timer also stops when the app is in the background). Wrong digits turn red (can be turned off), and the number pad shows how many of each digit are left.
+- **Autosave.** Leave mid-game and pick up where you left off.
+- **Daily puzzle.** Everyone gets the same puzzle on the same day.
+- **Progress and motivation:**
+  - 🔥 Daily streak, with one free streak freeze per week so a single missed day doesn't reset it
+  - 📅 Calendar: ✓ played, ⭐ daily puzzle done, 🛡 day covered by a freeze
+  - ⭐ XP and levels
+  - 🎯 Weekly goal of 5 games
+  - 🏅 14 badges (first win, 7-day streak, no hints, first hard win, and more)
+  - 📊 Games, best and average time per difficulty
+  - 🎉 Confetti and an encouraging message on every win. The family can add their own messages in the sheet's 留言 tab.
+- **Font size and themes.** Three sizes; warm, eye-friendly green, dark and high-contrast colour schemes.
+- **Google Sheet sync (optional).** Each finished game is written as a row, so you can see whether mum played today. Devices (e.g. iPad and iPhone) share progress through the sheet, and a new device restores it automatically. A passcode keeps strangers out. See [docs/google-sheet-setup.md](docs/google-sheet-setup.md).
+- **Backup file.** Save and load progress as a file.
+- **Installable (PWA).** Add to the home screen and play offline. The settings screen shows the install steps, and the app offers a refresh when a new version is live.
 
-## 上线
+## Deploying
 
-1. 合并到 `main` 后，GitHub Actions 会自动跑测试并部署。
-2. 第一次部署前，确认仓库 **Settings → Pages → Build and deployment → Source** 选的是 **GitHub Actions**。
-3. 网址是 `https://cheng-yan.github.io/sudoku-for-mum/`。
+1. Pushing to `main` runs the tests and deploys with GitHub Actions.
+2. Repository **Settings → Pages → Source** must be set to **GitHub Actions**.
+3. The site is at `https://cheng-yan.github.io/sudoku-for-mum/`.
 
-## 加到妈妈手机桌面
+## Adding it to mum's home screen
 
-- **iPhone**：用 Safari 打开网址 → 底部分享按钮 → “添加到主屏幕”。
-- **安卓**：用 Chrome 打开网址 → 右上角 ⋮ → “添加到主屏幕”/“安装应用”。
+- **iPhone / iPad:** open the site in Safari → Share → "Add to Home Screen".
+- **Android:** open the site in Chrome → ⋮ → "Add to Home screen" / "Install app".
 
-进度存在手机浏览器里。别清除 Safari/Chrome 的网站数据，不然本机进度会没了（同步到表格的记录还在）。
+Progress is stored in the browser. Clearing Safari/Chrome website data removes the local copy, but synced games come back from the sheet.
 
-## 改设置
+## Configuration
 
-[`js/config.js`](js/config.js) 里可以改：
+[`js/config.js`](js/config.js):
 
-- `playerName`：首页问候的称呼
-- `dailyDifficulty`：每日一题的难度（默认简单，容易坚持打卡）
-- `sheetUrl`：Google 表格同步地址
+- `playerName`: name used in the greeting
+- `dailyDifficulty`: daily puzzle difficulty (easy by default, so the streak is easy to keep)
+- `sheetUrl`: Google Sheet sync URL
 
-## 本地运行和测试
+## Running and testing locally
 
 ```bash
-python3 -m http.server 8000   # 然后打开 http://localhost:8000
+python3 -m http.server 8000   # then open http://localhost:8000
 node --test "tests/*.test.js"
 ```
+
+## Conventions
+
+Everything in this repository is in English (code, comments, docs, commits and pull requests), except user-facing UI text, which is in Chinese.
