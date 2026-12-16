@@ -13,16 +13,19 @@ function play(p, key, game = {}) {
   return recordWin(p, { difficulty: 'easy', daily: false, seconds: 500, hints: 1, mistakes: 1, ...game }, at(key)).progress;
 }
 
-test('连续打卡：今天没玩不算断，隔一天就断', () => {
+test('连续打卡：今天没玩不算断，连漏两天就断', () => {
   let p = emptyProgress();
   p = play(p, '2026-12-10');
   p = play(p, '2026-12-11');
   p = play(p, '2026-12-12');
   assert.equal(currentStreak(p, '2026-12-12'), 3);
   assert.equal(currentStreak(p, '2026-12-13'), 3);
-  assert.equal(currentStreak(p, '2026-12-14'), 0);
-  p = play(p, '2026-12-14');
-  assert.equal(currentStreak(p, '2026-12-14'), 1);
+  // 13 号漏了，可以补签，所以 14 号还没玩时不算断
+  assert.equal(currentStreak(p, '2026-12-14'), 3);
+  // 13、14 连漏两天就断了
+  assert.equal(currentStreak(p, '2026-12-15'), 0);
+  p = play(p, '2026-12-15');
+  assert.equal(currentStreak(p, '2026-12-15'), 1);
   assert.equal(longestStreak(p), 3);
 });
 
@@ -144,4 +147,41 @@ test('同步：iPad 的场景，本机旧记录 + 表格记录（时间差了几
 test('同步：新记录带上 ID，重放后 ID 还在', () => {
   const r = recordWin(emptyProgress(), { id: 'xyz', difficulty: 'easy', seconds: 100, hints: 0, mistakes: 0 }, at('2026-12-16'));
   assert.equal(r.record.id, 'xyz');
+});
+
+test('补签：漏一天不清零，每周只能补一次，连漏两天会断', async () => {
+  const { streakInfo, freezeUsedThisWeek } = await import('../js/progress.js');
+  let p = emptyProgress();
+  // 2026-12-14 是周一
+  p = play(p, '2026-12-14');
+  p = play(p, '2026-12-15');
+  // 16 号没玩
+  p = play(p, '2026-12-17');
+  let s = streakInfo(p, '2026-12-17');
+  assert.equal(s.streak, 3);
+  assert.deepEqual(s.frozen, ['2026-12-16']);
+  assert.ok(freezeUsedThisWeek(p, '2026-12-17'));
+  // 18 号又没玩：同一周的补签只能用一次，于是 18 号补上、16 号那次就断了
+  p = play(p, '2026-12-19');
+  assert.equal(currentStreak(p, '2026-12-19'), 2);
+  // 连漏两天（20、21）一定会断
+  p = play(p, '2026-12-22');
+  assert.equal(currentStreak(p, '2026-12-22'), 1);
+  // 下周（21 号起）还能补一次
+  p = play(p, '2026-12-24'); // 23 号没玩
+  assert.equal(currentStreak(p, '2026-12-24'), 2);
+});
+
+test('补签：今天还没玩、昨天漏了，前天玩过，不算断', () => {
+  let p = emptyProgress();
+  p = play(p, '2026-12-14');
+  p = play(p, '2026-12-15');
+  assert.equal(currentStreak(p, '2026-12-17'), 2);
+  assert.equal(currentStreak(p, '2026-12-18'), 0);
+});
+
+test('补签：最长连续也算', () => {
+  let p = emptyProgress();
+  for (const d of ['2026-12-01', '2026-12-02', '2026-12-04', '2026-12-05']) p = play(p, d);
+  assert.equal(longestStreak(p), 4);
 });

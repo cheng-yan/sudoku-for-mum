@@ -5,6 +5,7 @@
  */
 
 const SHEET_NAME = '记录';
+const MESSAGE_SHEET = '留言';
 const HEADERS = ['日期', '完成时间', '难度', '每日一题', '用时', '用时（秒）', '提示次数', '填错次数', '经验', '连续天数', '累计局数', '等级', '玩家', 'ID'];
 const DIFF_LABEL = { easy: '简单', medium: '中等', hard: '困难' };
 
@@ -80,7 +81,7 @@ function doGet(e) {
       });
     });
   }
-  return json_({ ok: true, games: games });
+  return json_({ ok: true, games: games, messages: getMessages_() });
 }
 
 // 表格里的时间可能是日期对象，也可能被存成了文字（跟表格的地区设置有关），两种都认
@@ -124,6 +125,23 @@ function asDate_(v) {
   }
   const d = new Date(s);
   return isNaN(d.getTime()) ? null : d;
+}
+
+// “留言”工作表：A 列每行一句，妈妈通关时随机显示一句
+function getMessages_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(MESSAGE_SHEET);
+  if (!sheet) {
+    sheet = ss.insertSheet(MESSAGE_SHEET);
+    sheet.getRange('A1').setValue('留言（从第 2 行开始，每行写一句，妈妈通关时会随机显示一句）').setFontWeight('bold');
+    sheet.setColumnWidth(1, 520);
+    sheet.setFrozenRows(1);
+  }
+  const last = sheet.getLastRow();
+  if (last < 2) return [];
+  return sheet.getRange(2, 1, last - 1, 1).getDisplayValues()
+    .map(function (r) { return String(r[0]).trim(); })
+    .filter(function (s) { return s; });
 }
 
 function getSheet_() {

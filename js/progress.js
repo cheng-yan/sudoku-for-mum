@@ -51,28 +51,78 @@ export function dailyDays(progress) {
   return new Set(progress.games.filter((g) => g.daily).map((g) => g.date));
 }
 
-// 连续打卡：今天还没玩时，从昨天开始往回数，不算断
-export function currentStreak(progress, today = dateKey()) {
-  const days = playedDays(progress);
-  let key = days.has(today) ? today : addDays(today, -1);
+// 这一天所在那周的周一（每周一次补签，按周一到周日算）
+export function weekOf(key) {
+  const offset = (parseKey(key).getDay() + 6) % 7;
+  return addDays(key, -offset);
+}
+
+/**
+ * 从 endKey 往回数连续天数。
+ * 漏了一天（前一天玩过）可以用“补签”补上，每周最多补一次。补上的那天不算进天数。
+ * 返回 { streak, frozen }，frozen 是补签补上的日期。
+ */
+function chainBack(days, endKey) {
+  let key = endKey;
   let n = 0;
-  while (days.has(key)) {
-    n++;
-    key = addDays(key, -1);
+  const frozen = [];
+  const usedWeeks = new Set();
+  for (;;) {
+    if (days.has(key)) {
+      n++;
+      key = addDays(key, -1);
+      continue;
+    }
+    const prev = addDays(key, -1);
+    if (n > 0 && days.has(prev) && !usedWeeks.has(weekOf(key))) {
+      usedWeeks.add(weekOf(key));
+      frozen.push(key);
+      key = prev;
+      continue;
+    }
+    break;
   }
-  return n;
+  return { streak: n, frozen };
+}
+
+// 连续打卡：今天还没玩时，从昨天开始往回数，不算断
+export function streakInfo(progress, today = dateKey()) {
+  const days = playedDays(progress);
+  const start = days.has(today) ? today : addDays(today, -1);
+  // 昨天也没玩：如果前天玩过，昨天可以补签
+  if (!days.has(start) && days.has(addDays(start, -1))) {
+    const r = chainBack(days, addDays(start, -1));
+    const w = weekOf(start);
+    if (!r.frozen.some((k) => weekOf(k) === w)) {
+      return { streak: r.streak, frozen: [start, ...r.frozen] };
+    }
+    return { streak: 0, frozen: [] };
+  }
+  return chainBack(days, start);
+}
+
+export function currentStreak(progress, today = dateKey()) {
+  return streakInfo(progress, today).streak;
+}
+
+// 本周的补签有没有用掉（只看当前这串连续里的）
+export function freezeUsedThisWeek(progress, today = dateKey()) {
+  const w = weekOf(today);
+  return streakInfo(progress, today).frozen.some((k) => weekOf(k) === w);
+}
+
+// 历史上补签补上的所有日期（日历上显示）
+export function allFrozenDays(progress) {
+  const days = [...playedDays(progress)].sort();
+  const out = new Set();
+  for (const d of days) chainBack(new Set(days), d).frozen.forEach((k) => out.add(k));
+  return out;
 }
 
 export function longestStreak(progress) {
-  const days = [...playedDays(progress)].sort();
+  const days = playedDays(progress);
   let best = 0;
-  let run = 0;
-  let prev = null;
-  for (const d of days) {
-    run = prev && addDays(prev, 1) === d ? run + 1 : 1;
-    best = Math.max(best, run);
-    prev = d;
-  }
+  for (const d of days) best = Math.max(best, chainBack(days, d).streak);
   return best;
 }
 

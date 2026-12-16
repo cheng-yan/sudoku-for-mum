@@ -1,9 +1,12 @@
 // 数独核心：随机数、求解、出题（保证唯一解）
 
+import { grade } from './grader.js';
+
+// givens：目标给几个数；minLevel~maxLevel：需要的解题技巧等级（见 grader.js），prefLevel：尽量达到的等级
 export const DIFFICULTIES = {
-  easy: { label: '简单', givens: 42 },
-  medium: { label: '中等', givens: 34 },
-  hard: { label: '困难', givens: 27 },
+  easy: { label: '简单', givens: 38, maxLevel: 1, minLevel: 1 },
+  medium: { label: '中等', givens: 31, maxLevel: 2, minLevel: 2 },
+  hard: { label: '困难', givens: 25, maxLevel: 3, minLevel: 2, prefLevel: 3 },
 };
 
 // 可设种子的随机数，用于“每日一题”：同一天出同一道题
@@ -133,31 +136,56 @@ export function generateSolved(rand = Math.random) {
 }
 
 /**
- * 出一道题。挖空时每挖一格都检查是否仍然唯一解。
+ * 出一道题。挖空时每挖一格都检查：仍然唯一解，而且不超出这个难度允许的解题技巧。
  * 成对（中心对称）挖空，盘面更好看。
+ * 如果挖完达不到这个难度要用的技巧（比如“困难”只用唯一数就解完了），就换一盘重来，最多试几次。
  */
 export function generatePuzzle(difficulty = 'easy', rand = Math.random) {
-  const target = (DIFFICULTIES[difficulty] || DIFFICULTIES.easy).givens;
+  const cfg = DIFFICULTIES[difficulty] || DIFFICULTIES.easy;
+  let best = null;
+  const want = cfg.prefLevel || cfg.minLevel;
+  const tries = cfg.minLevel > 1 ? 40 : 1;
+  const score = (p) => (p.level >= cfg.minLevel ? 1000 : 0) + Math.min(p.level, want) * 100 - p.givens;
+  for (let attempt = 0; attempt < tries; attempt++) {
+    const p = carve(cfg, rand);
+    if (!best || score(p) > score(best)) best = p;
+    if (p.level >= want && p.givens <= cfg.givens + 2) break;
+  }
+  return { ...best, difficulty };
+}
+
+function carve(cfg, rand) {
   const solution = generateSolved(rand);
   const puzzle = solution.slice();
   let givens = 81;
+  let level = 1;
   const order = shuffle(Array.from({ length: 41 }, (_, i) => i), rand); // 0..40，40 是中心格
 
   for (const i of order) {
-    if (givens <= target) break;
+    // 给的数够少、而且已经要用到这个难度的技巧，就停
+    if (givens <= cfg.givens && level >= cfg.minLevel) break;
     const j = 80 - i;
     const cells = i === j ? [i] : [i, j];
-    if (givens - cells.length < target - 1) continue;
+    // 为了达到技巧要求可以再多挖几格，但不少于下限
+    const floor = level >= cfg.minLevel ? cfg.givens - 1 : cfg.givens - 4;
+    if (givens - cells.length < floor) continue;
     const saved = cells.map((k) => puzzle[k]);
     cells.forEach((k) => (puzzle[k] = 0));
-    if (solve(puzzle, 2).count === 1) {
+    let ok = solve(puzzle, 2).count === 1;
+    let g = level;
+    if (ok) {
+      g = grade(puzzle);
+      ok = g <= cfg.maxLevel;
+    }
+    if (ok) {
       givens -= cells.length;
+      level = g;
     } else {
       cells.forEach((k, n) => (puzzle[k] = saved[n]));
     }
   }
 
-  return { puzzle, solution, difficulty, givens };
+  return { puzzle, solution, givens, level };
 }
 
 export function dailySeed(dateKey) {

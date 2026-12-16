@@ -5,11 +5,14 @@ import {
 import {
   BADGES, WEEKLY_GOAL, dateKey, emptyProgress, recordWin, levelInfo, currentStreak,
   longestStreak, statsByDifficulty, weekCount, playedDays, dailyDays, formatTime,
+  streakInfo, weekOf, allFrozenDays, addDays,
 } from './progress.js';
+import { pickMessage } from './messages.js';
+import { candidates } from './grader.js';
 import { enqueue, flush, syncEnabled, pendingCount } from './sync.js';
 import { mergeInto, fetchSheetGames, downloadBackup, readBackupFile } from './backup.js';
 
-const APP_VERSION = '2026-12-16d';
+const APP_VERSION = '2026-12-16e';
 
 const KEYS = {
   current: 'sudoku.current',
@@ -41,16 +44,6 @@ let game = load(KEYS.current, null);
 let selected = -1;
 let noteMode = false;
 
-const ENCOURAGE = [
-  '真厉害！脑子越用越灵光！',
-  '又完成一局，给自己鼓鼓掌！',
-  '做得太好了，明天继续哦！',
-  '一步一步，越来越熟练了！',
-  '了不起！这局做得很漂亮！',
-  '每天动动脑，身体好、心情好！',
-  '好样的！又进步了一点点！',
-  '慢慢来也很棒，坚持就是胜利！',
-];
 
 // ---------------- 屏幕切换 ----------------
 
@@ -77,8 +70,19 @@ function renderHome() {
   const weekday = '日一二三四五六'[d.getDay()];
   $('today-text').textContent = `今天是 ${d.getMonth() + 1} 月 ${d.getDate()} 日，星期${weekday}`;
 
-  const streak = currentStreak(progress, today);
-  $('streak-num').textContent = streak;
+  const info = streakInfo(progress, today);
+  $('streak-num').textContent = info.streak;
+  const week = weekOf(today);
+  const usedNow = info.frozen.find((k) => weekOf(k) === week);
+  let freeze = '';
+  if (info.frozen.includes(addDays(today, -1)) && !playedDays(progress).has(today)) {
+    freeze = '🛡 昨天没玩，已经用本周的补签补上了，今天玩一局就能接上！';
+  } else if (usedNow) {
+    freeze = '🛡 本周的补签已经用过了，下周一再送一次';
+  } else if (info.streak > 0) {
+    freeze = '🛡 本周还有 1 次补签：漏玩一天，连续天数也不会断';
+  }
+  $('freeze-text').textContent = freeze;
   $('total-num').textContent = progress.games.length;
 
   const lv = levelInfo(progress.xp || 0);
@@ -234,7 +238,7 @@ function renderGame() {
   $('tool-notes').classList.toggle('on', noteMode);
   $('notes-state').textContent = noteMode ? '开' : '关';
   $('timer').classList.toggle('hidden', !settings.showTimer);
-  $('timer').textContent = formatTime(game.seconds);
+  $('timer-text').textContent = formatTime(game.seconds);
   $('game-msg').textContent = noteMode ? '笔记模式：点数字记下候选数，再点一次去掉' : '';
 }
 
@@ -333,6 +337,21 @@ function hint() {
   checkWin();
 }
 
+// 一键填好所有空格的候选数（按现在盘面上的数算）
+function autoNotes() {
+  if (!game || game.done) return;
+  const cand = candidates(game.values);
+  if (cand.every((c, i) => game.values[i] || c === game.notes[i])) {
+    flashMsg('笔记已经是最新的了');
+    return;
+  }
+  pushHistory();
+  for (let i = 0; i < 81; i++) game.notes[i] = game.values[i] ? 0 : cand[i];
+  saveGame();
+  renderGame();
+  flashMsg('已填好所有候选数，不想要可以点“撤销”');
+}
+
 let msgTimer = null;
 function flashMsg(text) {
   $('game-msg').textContent = text;
@@ -347,8 +366,9 @@ setInterval(() => {
   if (!$('game').classList.contains('active')) return;
   if (document.hidden) return;
   if (!$('celebrate').classList.contains('hidden')) return;
+  if (!$('paused').classList.contains('hidden')) return;
   game.seconds++;
-  if (settings.showTimer) $('timer').textContent = formatTime(game.seconds);
+  if (settings.showTimer) $('timer-text').textContent = formatTime(game.seconds);
   if (game.seconds % 5 === 0) saveGame();
 }, 1000);
 
@@ -382,7 +402,8 @@ function checkWin() {
 function celebrate(result) {
   const { record, xp, newBadges, levelUp, streak } = result;
   $('cele-title').textContent = record.daily ? '今日一题完成！' : '太棒了！';
-  $('cele-msg').textContent = ENCOURAGE[Math.floor(Math.random() * ENCOURAGE.length)];
+  const msg = pickMessage();
+  $('cele-msg').textContent = msg.fromFamily ? `💌 ${msg.text}` : msg.text;
 
   const items = [
     `⏱ 用时 ${formatTime(record.seconds)}`,
@@ -490,6 +511,7 @@ function renderCalendar() {
   $('cal-title').textContent = `${y} 年 ${m + 1} 月`;
   const played = playedDays(progress);
   const daily = dailyDays(progress);
+  const frozen = allFrozenDays(progress);
   const today = dateKey();
   let html = '一二三四五六日'.split('').map((d) => `<div class="dow">${d}</div>`).join('');
   const firstDow = (new Date(y, m, 1).getDay() + 6) % 7;
@@ -498,7 +520,7 @@ function renderCalendar() {
   for (let d = 1; d <= days; d++) {
     const key = dateKey(new Date(y, m, d));
     const p = played.has(key);
-    const mark = daily.has(key) ? '⭐' : p ? '✓' : '';
+    const mark = daily.has(key) ? '⭐' : p ? '✓' : frozen.has(key) ? '🛡' : '';
     html += `<div class="day${p ? ' played' : ''}${key === today ? ' today' : ''}">
       <span>${d}</span><span class="mark">${mark}</span></div>`;
   }
@@ -750,6 +772,13 @@ $('btn-back').addEventListener('click', () => {
 $('tool-undo').addEventListener('click', undo);
 $('tool-erase').addEventListener('click', erase);
 $('tool-hint').addEventListener('click', hint);
+$('tool-autonotes').addEventListener('click', autoNotes);
+$('timer').addEventListener('click', () => {
+  if (!game || game.done) return;
+  saveGame();
+  $('paused').classList.remove('hidden');
+});
+$('btn-resume').addEventListener('click', () => $('paused').classList.add('hidden'));
 $('tool-notes').addEventListener('click', () => {
   noteMode = !noteMode;
   renderGame();
