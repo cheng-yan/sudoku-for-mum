@@ -1,15 +1,15 @@
-// 数独核心：随机数、求解、出题（保证唯一解）
+// Sudoku core: seeded RNG, solver and puzzle generator (unique solutions)
 
 import { grade } from './grader.js';
 
-// givens：目标给几个数；minLevel~maxLevel：需要的解题技巧等级（见 grader.js），prefLevel：尽量达到的等级
+// givens: target clue count; minLevel..maxLevel: required technique level (see grader.js); prefLevel: level to aim for
 export const DIFFICULTIES = {
   easy: { label: '简单', givens: 38, maxLevel: 1, minLevel: 1 },
   medium: { label: '中等', givens: 31, maxLevel: 2, minLevel: 2 },
   hard: { label: '困难', givens: 25, maxLevel: 3, minLevel: 2, prefLevel: 3 },
 };
 
-// 可设种子的随机数，用于“每日一题”：同一天出同一道题
+// Seeded RNG for the daily puzzle: same day, same puzzle
 export function mulberry32(seed) {
   let a = seed >>> 0;
   return function () {
@@ -42,7 +42,7 @@ export const rowOf = (i) => Math.floor(i / 9);
 export const colOf = (i) => i % 9;
 export const boxOf = (i) => Math.floor(rowOf(i) / 3) * 3 + Math.floor(colOf(i) / 3);
 
-// 每个格子的“同行、同列、同宫”格子
+// Cells sharing a row, column or box with each cell
 export const PEERS = Array.from({ length: 81 }, (_, i) => {
   const out = [];
   for (let j = 0; j < 81; j++) {
@@ -62,11 +62,11 @@ function popcount(n) {
   return c;
 }
 
-const FULL = 0x3fe; // 第 1~9 位
+const FULL = 0x3fe; // bits 1-9
 
 /**
- * 回溯求解。返回 { count, solution }，count 最多数到 limit 就停。
- * 传入 rand 时随机尝试数字（用于生成完整盘面）。
+ * Backtracking solver. Returns { count, solution }, counting up to limit.
+ * With rand, digits are tried in random order (used to build a full grid).
  */
 export function solve(grid, limit = 2, rand = null) {
   const g = grid.slice();
@@ -136,9 +136,9 @@ export function generateSolved(rand = Math.random) {
 }
 
 /**
- * 出一道题。挖空时每挖一格都检查：仍然唯一解，而且不超出这个难度允许的解题技巧。
- * 成对（中心对称）挖空，盘面更好看。
- * 如果挖完达不到这个难度要用的技巧（比如“困难”只用唯一数就解完了），就换一盘重来，最多试几次。
+ * Generates a puzzle. Each removal must keep a unique solution and stay within the difficulty's technique level.
+ * Cells are removed in symmetric pairs for a nicer layout.
+ * If the result is easier than required (e.g. a hard puzzle solvable with singles), retry a few times.
  */
 export function generatePuzzle(difficulty = 'easy', rand = Math.random) {
   const cfg = DIFFICULTIES[difficulty] || DIFFICULTIES.easy;
@@ -159,14 +159,14 @@ function carve(cfg, rand) {
   const puzzle = solution.slice();
   let givens = 81;
   let level = 1;
-  const order = shuffle(Array.from({ length: 41 }, (_, i) => i), rand); // 0..40，40 是中心格
+  const order = shuffle(Array.from({ length: 41 }, (_, i) => i), rand); // 0..40, 40 is the centre cell
 
   for (const i of order) {
-    // 给的数够少、而且已经要用到这个难度的技巧，就停
+    // Stop once there are few enough clues and the required technique level is reached
     if (givens <= cfg.givens && level >= cfg.minLevel) break;
     const j = 80 - i;
     const cells = i === j ? [i] : [i, j];
-    // 为了达到技巧要求可以再多挖几格，但不少于下限
+    // May remove a few more cells to reach the technique level, down to a floor
     const floor = level >= cfg.minLevel ? cfg.givens - 1 : cfg.givens - 4;
     if (givens - cells.length < floor) continue;
     const saved = cells.map((k) => puzzle[k]);

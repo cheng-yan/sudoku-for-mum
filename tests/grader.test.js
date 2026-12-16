@@ -4,7 +4,7 @@ import { generatePuzzle, mulberry32, DIFFICULTIES } from '../js/sudoku.js';
 import { grade, candidates } from '../js/grader.js';
 
 for (const diff of ['easy', 'medium', 'hard']) {
-  test(`${diff}：解题技巧等级在范围内，技巧解出来的答案就是正确答案`, () => {
+  test(`${diff}: technique level in range and technique solve matches the solution`, () => {
     const cfg = DIFFICULTIES[diff];
     for (let n = 0; n < 8; n++) {
       const p = generatePuzzle(diff, mulberry32(500 + n));
@@ -16,7 +16,7 @@ for (const diff of ['easy', 'medium', 'hard']) {
   });
 }
 
-test('候选数', () => {
+test('candidates', () => {
   const v = new Array(81).fill(0);
   v[0] = 5;
   v[10] = 3;

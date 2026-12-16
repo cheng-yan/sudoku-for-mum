@@ -34,7 +34,7 @@ function save(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // 存储满了也不要让游戏崩掉
+    // Don't crash the game if storage is full
   }
 }
 
@@ -45,7 +45,7 @@ let selected = -1;
 let noteMode = false;
 
 
-// ---------------- 屏幕切换 ----------------
+// ---------------- Screens ----------------
 
 function show(id) {
   document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === id));
@@ -55,7 +55,7 @@ function show(id) {
   if (id === 'settings') renderSettings();
 }
 
-// ---------------- 首页 ----------------
+// ---------------- Home ----------------
 
 function greeting() {
   const h = new Date().getHours();
@@ -110,7 +110,7 @@ function renderHome() {
   dailyBtn.textContent = dailyDone ? '✅ 今日一题已完成' : `📰 今日一题（${dl}）`;
 }
 
-// ---------------- 开新局 ----------------
+// ---------------- New game ----------------
 
 function newGame(difficulty, daily = false) {
   const today = dateKey();
@@ -160,7 +160,7 @@ function saveGame() {
   save(KEYS.current, game);
 }
 
-// ---------------- 棋盘 ----------------
+// ---------------- Board ----------------
 
 const boardEl = $('board');
 const cells = [];
@@ -222,7 +222,7 @@ function renderGame() {
     }
   }
 
-  // 数字键上显示还剩几个
+  // Show how many of each digit are left on the number pad
   const counts = new Array(10).fill(0);
   game.values.forEach((v, i) => {
     if (v && v === game.solution[i]) counts[v]++;
@@ -301,12 +301,12 @@ function hint() {
   if (!game || game.done) return;
   let i = selected;
   if (i < 0 || game.puzzle[i] !== 0 || game.values[i] === game.solution[i]) {
-    // 选中的格子不需要提示：找一个空格或填错的格子
+    // The selected cell needs no hint: pick an empty or wrong cell instead
     const wrong = game.values.findIndex((v, k) => isWrong(k));
     if (wrong >= 0) {
       i = wrong;
     } else {
-      // 优先给候选最少的空格，提示更有用
+      // Prefer the empty cell with the fewest candidates; that hint helps most
       let best = -1;
       let bestN = 10;
       for (let k = 0; k < 81; k++) {
@@ -337,7 +337,7 @@ function hint() {
   checkWin();
 }
 
-// 一键填好所有空格的候选数（按现在盘面上的数算）
+// Fill notes for every empty cell from the current board
 function autoNotes() {
   if (!game || game.done) return;
   const cand = candidates(game.values);
@@ -359,7 +359,7 @@ function flashMsg(text) {
   msgTimer = setTimeout(() => renderGame(), 2000);
 }
 
-// ---------------- 计时 ----------------
+// ---------------- Timer ----------------
 
 setInterval(() => {
   if (!game || game.done) return;
@@ -376,14 +376,14 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && game) saveGame();
 });
 
-// ---------------- 通关 ----------------
+// ---------------- Win ----------------
 
 function checkWin() {
   if (!game.values.every((v, i) => v === game.solution[i])) return;
   game.done = true;
   saveGame();
 
-  // 昨天开的每日一题今天才做完，就当普通一局算
+  // A daily puzzle started yesterday and finished today counts as a normal game
   const id = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
   const result = recordWin(progress, { ...game, id, daily: game.daily && game.dateKey === dateKey() });
   progress = result.progress;
@@ -397,7 +397,7 @@ function checkWin() {
   });
 
   setTimeout(() => celebrate(result), 350);
-  // 过一会儿从表格读一次，确认这局已经写进去了
+  // Read the sheet back shortly to confirm the game was written
   setTimeout(() => pullFromSheet(true), 5000);
 }
 
@@ -482,7 +482,7 @@ function confetti() {
   requestAnimationFrame(frame);
 }
 
-// ---------------- 进度页 ----------------
+// ---------------- Progress screen ----------------
 
 let calMonth = new Date();
 calMonth.setDate(1);
@@ -538,7 +538,7 @@ $('cal-next').addEventListener('click', () => {
   renderCalendar();
 });
 
-// ---------------- 设置 ----------------
+// ---------------- Settings ----------------
 
 const THEME_COLOR = { warm: '#c2562b', green: '#3f7d3a', dark: '#1b1916', contrast: '#0b4fa8' };
 
@@ -588,7 +588,7 @@ document.querySelectorAll('.theme-btn').forEach((b) => b.addEventListener('click
   renderSettings();
 }));
 
-// ---------------- 提示条 ----------------
+// ---------------- Toast ----------------
 
 let toastTimer = null;
 function toast(text, action = null, ms = 4000) {
@@ -605,7 +605,7 @@ function toast(text, action = null, ms = 4000) {
   if (ms) toastTimer = setTimeout(() => el.classList.add('hidden'), ms);
 }
 
-// ---------------- 备份和恢复 ----------------
+// ---------------- Backup and restore ----------------
 
 function applyRestored(next, source, found) {
   const added = next.games.length - progress.games.length;
@@ -656,7 +656,7 @@ $('import-file').addEventListener('change', async (e) => {
   }
 });
 
-// ---------------- 同步密码 ----------------
+// ---------------- Sync passcode ----------------
 
 let passcodeSkipped = false;
 
@@ -701,8 +701,8 @@ $('passcode-skip').addEventListener('click', () => {
 });
 $('btn-passcode').addEventListener('click', () => askPasscode(false));
 
-// 多台设备（比如 iPad 和 iPhone）共用一份进度：
-// 打开 app、或者切回 app 时，把表格里其他设备的记录合并进来
+// Several devices (e.g. iPad and iPhone) share one progress:
+// on open and when returning to the app, merge in games from the sheet
 let lastPull = 0;
 let pulling = false;
 
@@ -718,7 +718,7 @@ async function pullFromSheet(force = false) {
     const merged = mergeInto(progress, games);
     const added = merged.games.length - before;
     if (added < 0 || merged.xp !== progress.xp) {
-      // 之前重复算进来的局被去掉了：静默修正
+      // Duplicates counted earlier were removed: fix silently
       progress = merged;
       save(KEYS.progress, progress);
       if ($('home').classList.contains('active')) renderHome();
@@ -731,7 +731,7 @@ async function pullFromSheet(force = false) {
     if ($('settings').classList.contains('active')) renderSettings();
     toast(`已同步其他设备上的 ${added} 局记录 ☁️`);
   } catch (e) {
-    // 需要密码：问一次（这次打开 app 里点了“先跳过”就不再问）；其他错误安静失败，下次再试
+    // Passcode needed: ask once (not again this session after Skip); other errors fail quietly and retry later
     if (e instanceof PasscodeError && !passcodeSkipped) askPasscode(false);
   } finally {
     pulling = false;
@@ -743,7 +743,7 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('online', () => pullFromSheet(true));
 
-// ---------------- 放到桌面（PWA） ----------------
+// ---------------- Add to home screen (PWA) ----------------
 
 let installEvent = null;
 window.addEventListener('beforeinstallprompt', (e) => {
@@ -789,7 +789,7 @@ $('btn-install').addEventListener('click', async () => {
   renderInstall();
 });
 
-// ---------------- 确认框 ----------------
+// ---------------- Confirm dialog ----------------
 
 let confirmYes = null;
 function askConfirm(text, onYes) {
@@ -803,7 +803,7 @@ $('confirm-yes').addEventListener('click', () => {
   if (confirmYes) confirmYes();
 });
 
-// ---------------- 按钮 ----------------
+// ---------------- Buttons ----------------
 
 document.querySelectorAll('.diff').forEach((b) => b.addEventListener('click', () => startGame(b.dataset.diff)));
 $('btn-daily').addEventListener('click', () => {
@@ -840,7 +840,7 @@ $('cele-home').addEventListener('click', () => {
   show('home');
 });
 
-// 电脑上也能用键盘
+// Keyboard support on computers
 document.addEventListener('keydown', (e) => {
   if (!$('game').classList.contains('active') || !game) return;
   if (e.key >= '1' && e.key <= '9') input(Number(e.key));
@@ -859,14 +859,14 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-// ---------------- 启动 ----------------
+// ---------------- Startup ----------------
 
 applySettings();
 show('home');
 
 pullFromSheet(true);
 
-// 浏览器空间紧张时，尽量别删掉我们的进度
+// Ask the browser not to evict our progress when storage is tight
 if (navigator.storage && navigator.storage.persist) {
   navigator.storage.persist().catch(() => {});
 }
@@ -874,7 +874,7 @@ if (navigator.storage && navigator.storage.persist) {
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').catch(() => {});
-  // 有新版本时提示刷新（正在做题时不打断）
+  // Offer a refresh when a new version is active (not mid-game)
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController) return;
     if (game && !game.done && $('game').classList.contains('active')) return;

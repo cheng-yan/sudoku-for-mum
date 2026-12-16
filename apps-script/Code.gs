@@ -1,7 +1,7 @@
 /**
- * 奶妮数独 → Google 表格
- * 把这段代码贴到表格的“扩展程序 → Apps Script”里，部署成“网页应用”。
- * 每完成一局，app 会发来一条记录，这里写成表格的一行。
+ * 奶妮数独 → Google Sheet sync endpoint
+ * Paste into the sheet's Extensions → Apps Script and deploy as a web app.
+ * Each finished game is POSTed here and appended as one row.
  */
 
 const SHEET_NAME = '记录';
@@ -17,7 +17,7 @@ function doPost(e) {
     if (!checkCode_(data.code)) return json_({ ok: false, error: 'passcode' });
     const sheet = getSheet_();
 
-    // 同一条记录重发时不重复写
+    // Skip records that were already written (retries)
     const last = sheet.getLastRow();
     if (data.id && last > 1) {
       const from = Math.max(2, last - 300);
@@ -50,8 +50,8 @@ function doPost(e) {
   }
 }
 
-// 用浏览器打开网页应用网址时显示“正常”，方便确认部署成功。
-// 加上 ?action=export 时，把全部记录发回给 app，用来换手机后恢复进度。
+// Opening the web app URL in a browser shows an OK message, to confirm the deployment.
+// With ?action=export it returns all records so the app can sync and restore progress.
 function doGet(e) {
   const action = e && e.parameter && e.parameter.action;
   if (action !== 'export') {
@@ -64,7 +64,7 @@ function doGet(e) {
   if (last > 1) {
     const range = sheet.getRange(2, 1, last - 1, HEADERS.length);
     const rows = range.getValues();
-    // 时间按表格里显示的文字来读，再按表格的时区换算，避免脚本时区和表格时区不同时差几个小时
+    // Read times from the displayed text in the sheet's time zone, so a different script time zone can't shift them
     const shown = range.getDisplayValues();
     const diffKey = {};
     Object.keys(DIFF_LABEL).forEach(function (k) { diffKey[DIFF_LABEL[k]] = k; });
@@ -86,18 +86,18 @@ function doGet(e) {
   return json_({ ok: true, games: games, messages: getMessages_() });
 }
 
-// 表格里的时间可能是日期对象，也可能被存成了文字（跟表格的地区设置有关），两种都认
+// The finish time may come back as a Date or as text (depends on the sheet locale); accept both
 function toDate_(value, dateCell, rowIndex) {
   const d = asDate_(value);
   if (d) return d;
-  // 实在读不出完成时间，就用“日期”那一列的中午，加上行号秒数避免撞在一起
+  // Fall back to noon on the date column, plus the row index in seconds to keep rows distinct
   const day = asDate_(dateCell);
   if (!day) return null;
   day.setHours(12, 0, rowIndex % 60, 0);
   return day;
 }
 
-// 按表格自己的时区理解文字里的时间
+// Interpret text times in the spreadsheet's own time zone
 function mk_(y, mon, d, h, mi, sec) {
   const p = function (n) { return (n < 10 ? '0' : '') + n; };
   const text = y + '-' + p(mon) + '-' + p(d) + ' ' + p(h) + ':' + p(mi) + ':' + p(sec);
@@ -113,14 +113,14 @@ function asDate_(v) {
     return isNaN(v.getTime()) ? null : new Date(v.getTime());
   }
   const s = String(v).trim();
-  // 12/16/2026 14:10:25 或 16/12/2026 14:10:25
+  // 12/16/2026 14:10:25 or 16/12/2026 14:10:25
   let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
   if (m) {
     let mon = Number(m[1]), day = Number(m[2]);
     if (mon > 12) { const t = mon; mon = day; day = t; }
     return mk_(Number(m[3]), mon, day, Number(m[4] || 12), Number(m[5] || 0), Number(m[6] || 0));
   }
-  // 2026-12-16 或 2026-12-16 14:10:25
+  // 2026-12-16 or 2026-12-16 14:10:25
   m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
   if (m) {
     return mk_(Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4] || 12), Number(m[5] || 0), Number(m[6] || 0));
@@ -129,8 +129,8 @@ function asDate_(v) {
   return isNaN(d.getTime()) ? null : d;
 }
 
-// 同步密码：在 Apps Script 左边“项目设置”（齿轮）→“脚本属性”里加一个 PASSCODE。
-// 没设置就不检查。10 分钟内输错 20 次会暂时锁住，防止有人乱试。
+// Sync passcode: add a PASSCODE script property under Project Settings → Script properties.
+// No property means no check. 20 wrong attempts within 10 minutes lock it for 10 minutes.
 function checkCode_(code) {
   const want = PropertiesService.getScriptProperties().getProperty('PASSCODE');
   if (!want) return true;
@@ -142,7 +142,7 @@ function checkCode_(code) {
   return false;
 }
 
-// “留言”工作表：A 列每行一句，妈妈通关时随机显示一句
+// 留言 sheet: one message per row in column A; one is shown at random when mum wins
 function getMessages_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sheet = ss.getSheetByName(MESSAGE_SHEET);
@@ -183,7 +183,7 @@ function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
-// 在 Apps Script 编辑器里选这个函数点“运行”，可以先测一下能不能写进表格
+// Run this from the Apps Script editor to check that writing to the sheet works
 function testWrite() {
   doPost({ postData: { contents: JSON.stringify({
     id: 'test-' + Date.now(), date: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'),

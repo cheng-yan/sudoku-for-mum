@@ -1,4 +1,4 @@
-// 进度：打卡、经验等级、统计、徽章。这里都是纯函数，方便测试。
+// Progress: streaks, XP levels, stats and badges. Pure functions, easy to test.
 
 export function dateKey(d = new Date()) {
   const y = d.getFullYear();
@@ -29,7 +29,7 @@ export const LEVEL_TITLES = [
   '数独能手', '数独高手', '数独达人', '数独大师', '数独宗师',
 ];
 
-// 第 n 级升到 n+1 级需要 40 + 20*(n-1) 经验
+// Going from level n to n+1 takes 40 + 20*(n-1) XP
 export function levelInfo(xp) {
   let level = 1;
   let need = 40;
@@ -51,16 +51,16 @@ export function dailyDays(progress) {
   return new Set(progress.games.filter((g) => g.daily).map((g) => g.date));
 }
 
-// 这一天所在那周的周一（每周一次补签，按周一到周日算）
+// Monday of the week containing this day (one streak freeze per Monday-Sunday week)
 export function weekOf(key) {
   const offset = (parseKey(key).getDay() + 6) % 7;
   return addDays(key, -offset);
 }
 
 /**
- * 从 endKey 往回数连续天数。
- * 漏了一天（前一天玩过）可以用“补签”补上，每周最多补一次。补上的那天不算进天数。
- * 返回 { streak, frozen }，frozen 是补签补上的日期。
+ * Counts the streak backwards from endKey.
+ * A single missed day (with a played day before it) is covered by a freeze, at most once per week. Frozen days don't add to the count.
+ * Returns { streak, frozen }, where frozen lists the covered days.
  */
 function chainBack(days, endKey) {
   let key = endKey;
@@ -85,11 +85,11 @@ function chainBack(days, endKey) {
   return { streak: n, frozen };
 }
 
-// 连续打卡：今天还没玩时，从昨天开始往回数，不算断
+// Current streak: if today isn't played yet, count from yesterday without breaking
 export function streakInfo(progress, today = dateKey()) {
   const days = playedDays(progress);
   const start = days.has(today) ? today : addDays(today, -1);
-  // 昨天也没玩：如果前天玩过，昨天可以补签
+  // Yesterday not played either: freeze it if the day before was played
   if (!days.has(start) && days.has(addDays(start, -1))) {
     const r = chainBack(days, addDays(start, -1));
     const w = weekOf(start);
@@ -105,13 +105,13 @@ export function currentStreak(progress, today = dateKey()) {
   return streakInfo(progress, today).streak;
 }
 
-// 本周的补签有没有用掉（只看当前这串连续里的）
+// Whether this week's freeze is used (within the current streak)
 export function freezeUsedThisWeek(progress, today = dateKey()) {
   const w = weekOf(today);
   return streakInfo(progress, today).frozen.some((k) => weekOf(k) === w);
 }
 
-// 历史上补签补上的所有日期（日历上显示）
+// Every day ever covered by a freeze (shown on the calendar)
 export function allFrozenDays(progress) {
   const days = [...playedDays(progress)].sort();
   const out = new Set();
@@ -140,7 +140,7 @@ export function statsByDifficulty(progress) {
   return out;
 }
 
-// 本周（周一开始）完成的局数
+// Games finished this week (weeks start on Monday)
 export function weekCount(progress, today = dateKey()) {
   const d = parseKey(today);
   const offset = (d.getDay() + 6) % 7;
@@ -168,7 +168,7 @@ export const BADGES = [
 ];
 
 /**
- * 记录一局通关。返回新的进度和这局的奖励（经验、新徽章、是否升级）。
+ * Records a win. Returns the new progress and the rewards (XP, new badges, level-up).
  * game: { difficulty, daily, seconds, hints, mistakes }
  */
 export function recordWin(progress, game, now = new Date()) {
@@ -228,8 +228,8 @@ export function formatTime(sec) {
   return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
-// 两条记录是不是同一局：都有 ID 就比 ID；否则比“难度、用时、提示、填错、每日一题”。
-// 不比完成时间，因为表格读回来的时间可能因为时区差几个小时。
+// Same game? Compare IDs when both have one; otherwise difficulty, time taken, hints, mistakes and daily.
+// Never compare finish times: times read back from the sheet can be off by hours.
 function sameGame(a, b) {
   if (a.id && b.id) return a.id === b.id;
   return a.difficulty === b.difficulty
@@ -240,7 +240,7 @@ function sameGame(a, b) {
 }
 
 /**
- * 去掉重复的局。排在前面的优先保留，但有 ID 的记录会替换掉没 ID 的同一局。
+ * Removes duplicate games. Earlier entries win, but a record with an ID replaces one without.
  */
 export function uniqueGames(games) {
   const out = [];
@@ -254,8 +254,8 @@ export function uniqueGames(games) {
 }
 
 /**
- * 用一组通关记录重新算出全部进度（经验、徽章）。
- * 用于同步和恢复：去重后按时间顺序重放一遍。
+ * Rebuilds all progress (XP, badges) from a list of games.
+ * Used by sync and restore: dedupe, then replay in time order.
  */
 export function rebuildProgress(games) {
   const list = uniqueGames(games).sort((a, b) => Date.parse(a.time) - Date.parse(b.time));

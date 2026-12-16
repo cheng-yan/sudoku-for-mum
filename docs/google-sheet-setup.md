@@ -1,82 +1,80 @@
-# 把进度同步到 Google 表格
+# Syncing progress to a Google Sheet
 
-做完以后，妈妈每完成一局，表格里就会多一行：日期、难度、用时、提示次数、连续天数等等。妈妈那边什么都不用做，也不用登录。
+Once this is set up, every game mum finishes adds a row to the sheet: date, difficulty, time taken, hints, streak and so on. Her devices share progress through the sheet, and mum never has to sign in.
 
-大约 5 分钟。
+It takes about 5 minutes. Apps Script is not available in the Google Sheets phone app, so do this in a computer browser.
 
-## 1. 建表格，贴代码
+## 1. Create the sheet and paste the code
 
-1. 打开 [Google 表格](https://sheets.new)，新建一个空表格，起个名字，比如“奶妮数独记录”。
-2. 菜单点 **扩展程序 → Apps Script**。
-3. 把编辑器里原有的代码全部删掉，把仓库里 [`apps-script/Code.gs`](../apps-script/Code.gs) 的内容整个贴进去。
-4. 点 💾 保存。
+1. Open [Google Sheets](https://sheets.new) and create a blank spreadsheet, e.g. "奶妮数独记录".
+2. Open **Extensions → Apps Script** (扩展程序 → Apps Script).
+3. Delete the code in the editor and paste the whole of [`apps-script/Code.gs`](../apps-script/Code.gs).
+4. Click 💾 Save.
 
-## 2. 先测一下（可选）
+## 2. Test it (optional)
 
-1. 上方函数下拉框选 **testWrite**，点 **运行**。
-2. 第一次会要求授权：选你的 Google 账号 → “高级” → “转至……（不安全）” → “允许”。这是你自己写的脚本，Google 只是提醒一下。
-3. 回到表格，应该多了一个“记录”工作表和一行“测试”数据。可以把这行删掉。
+1. Choose **testWrite** in the function dropdown and click **Run**.
+2. The first run asks for permission: choose your Google account → "Advanced" → "Go to … (unsafe)" → "Allow". It's your own script; Google is just warning you.
+3. Back in the sheet there should be a new 记录 tab with one 测试 row. You can delete that row.
 
-## 3. 部署成网页应用
+## 3. Deploy it as a web app
 
-1. 右上角 **部署 → 新建部署**。
-2. 齿轮图标里选 **网页应用**。
-3. 设置：
-   - **执行身份**：我（你的邮箱）
-   - **谁可以访问**：**任何人**（这样妈妈不用登录）
-4. 点 **部署**，复制 **网页应用网址**（以 `/exec` 结尾）。
+1. Top right: **Deploy → New deployment**.
+2. Under the gear icon, choose **Web app**.
+3. Settings:
+   - **Execute as:** Me
+   - **Who has access:** **Anyone** (so mum doesn't have to sign in)
+4. Click **Deploy** and copy the **web app URL** (it ends in `/exec`).
 
-在浏览器里打开这个网址，看到“奶妮数独同步接口正常 ✅”就对了。
+Open that URL in a browser. If you see "奶妮数独同步接口正常 ✅", it works.
 
-## 4. 把网址填进 app
+## 4. Put the URL in the app
 
-打开仓库里的 [`js/config.js`](../js/config.js)，把网址贴到 `sheetUrl`：
+Edit [`js/config.js`](../js/config.js) and paste the URL into `sheetUrl`:
 
 ```js
 sheetUrl: 'https://script.google.com/macros/s/xxxxxxxx/exec',
 ```
 
-在 GitHub 网页上直接编辑、提交就行，一两分钟后网站自动更新。妈妈的 app 下次打开就会开始同步。之前没同步的局也会补传。
+You can edit and commit it directly on GitHub; the site updates a minute or two later. Mum's app starts syncing the next time it opens, including games played before.
 
-在 app 的“设置”页底部可以看到同步状态。
+The sync status is shown at the bottom of the app's settings screen.
 
-## 设置同步密码（防止陌生人读写表格）
+## Set a sync passcode (keeps strangers out)
 
-仓库是公开的，表格的网址谁都能看到。设置一个密码后，没有密码的人既读不到记录，也写不进去。妈妈玩游戏不受影响，只是同步需要密码。
+The repository is public, so anyone can see the sheet URL. With a passcode, nobody without it can read the records or write to the sheet. Playing is never blocked; only syncing needs the passcode.
 
-1. 在 Apps Script 编辑器左边点 **⚙️ 项目设置**。
-2. 拉到最下面 **脚本属性**，点 **添加脚本属性**：
-   - 属性：`PASSCODE`
-   - 值：一串数字，建议 6 位，比如生日以外的数字
-3. 点 **保存脚本属性**。
-4. 确认编辑器里是最新的 `Code.gs`，然后 **部署 → 管理部署 → ✏️ → 版本选“新版本” → 部署**。
+1. In the Apps Script editor, click **⚙️ Project Settings** (项目设置) on the left.
+2. Scroll to **Script properties** (脚本属性) and click **Add script property**:
+   - Property: `PASSCODE`
+   - Value: a number, ideally 6 digits
+3. Click **Save script properties**.
+4. Make sure the editor has the latest `Code.gs`, then **Deploy → Manage deployments → ✏️ → Version: New version → Deploy**.
 
-之后每台设备打开 app 时，会弹出一次“输入同步密码”，输对了就会记住，以后不再问。妈妈的 iPad 和 iPhone 你帮她各输一次就行。不知道密码时点“先跳过”，照样能玩，记录先存在本机，输对密码后会自动补传。
+After that, each device asks for the passcode once and remembers it. Enter it once on mum's iPad and once on her iPhone. If she doesn't know it, she can tap 先跳过 (skip) and keep playing; games stay on the device and upload once the passcode is entered.
 
-想改密码：改脚本属性里的值就行（不用重新部署），然后在每台设备的“设置 → 修改同步密码”里输入新密码。
+To change the passcode, just change the property value (no redeploy needed), then enter the new one on each device under 设置 → 修改同步密码.
 
-## 换手机、清了数据怎么办
+## Several devices, a new phone, or cleared data
 
-表格就是备份。妈妈在新手机上打开 app 时，如果本机没有记录，会自动从表格把连续天数、经验和徽章都找回来。也可以在 app 的“设置 → 进度备份”里手动点“从 Google 表格恢复进度”。
+The sheet is the shared copy. Every time the app opens or comes back to the foreground, it merges in games from the sheet, so mum's iPad and iPhone show the same progress. A new device, or one with cleared browser data, gets the streak, XP and badges back automatically. You can also tap 从 Google 表格恢复进度 under 设置 → 进度备份.
 
-（这个功能需要新版 Code.gs，见下一节。）
+## Writing encouraging messages for mum
 
-## 给妈妈写鼓励的话
-
-更新到新版 Code.gs 后，第一次同步时，表格里会自动多出一个 **“留言”** 工作表。从第 2 行开始，A 列每行写一句，比如：
+With the latest `Code.gs`, a **留言** tab appears in the sheet after the first sync. Write one message per row in column A, starting at row 2, for example:
 
 > 奶妮，今天又做完一局，太棒了！
 
-妈妈每次通关时，大多数时候会随机显示一句你写的话（前面带 💌）。app 打开时会读取最新的留言，所以你随时可以加、改或删。没写留言时，会用 app 自带的一组鼓励话。
+Most of the time, mum's win screen shows one of your messages at random, marked with 💌. The app reads the latest messages each time it opens, so you can add, edit or delete them whenever you like. Without any, it uses its built-in messages.
 
-## 以后改了 Code.gs 怎么办
+## Updating Code.gs later
 
-先把编辑器里的代码整个换成仓库里最新的 [`apps-script/Code.gs`](../apps-script/Code.gs)，保存。然后点 **部署 → 管理部署 → ✏️ 编辑 → 版本选“新版本” → 部署** 才会生效。这样网址不变，不用改 `config.js`。
+Replace the whole editor contents with the latest [`apps-script/Code.gs`](../apps-script/Code.gs) and save. Then **Deploy → Manage deployments → ✏️ → Version: New version → Deploy**. The URL stays the same, so `config.js` doesn't change.
 
-检查方法：在浏览器打开 `你的网址?action=export`，看到 `{"ok":true,"games":[...]}` 就说明新版生效了。
+To check: open `your URL?action=export` in a browser. Before a passcode is set you should see `{"ok":true,"games":[...]}`; once a passcode is set, add `&code=your passcode`.
 
-## 小提示
+## Tips
 
-- 想一眼看到今天玩了没：在别的格子写 `=COUNTIF(记录!A:A, TODAY())`。
-- 仓库是公开的，网址会被别人看到。没设密码时，拿到网址的人可以往表格里写数据，也能读到游戏记录。设了同步密码（见上面）就不行了。表格里的其他内容任何时候都看不到也改不了。
-- 进度同时存在妈妈的手机上，断网照样能玩，有网时自动补传。
+- To see at a glance whether mum played today, put `=COUNTIF(记录!A:A, TODAY())` in any cell.
+- Without a passcode, anyone with the URL can write rows and read game records (dates, difficulty, time taken). With a passcode they can't. The rest of the spreadsheet is never readable or editable through the URL.
+- Progress is also stored on mum's device, so she can play offline; games upload when she's back online.

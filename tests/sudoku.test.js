@@ -8,7 +8,7 @@ function validSolution(g) {
 }
 
 for (const diff of ['easy', 'medium', 'hard']) {
-  test(`${diff}：唯一解，且答案正确`, () => {
+  test(`${diff}: unique solution that matches`, () => {
     for (let n = 0; n < 10; n++) {
       const rand = mulberry32(1000 + n);
       const { puzzle, solution, givens } = generatePuzzle(diff, rand);
@@ -22,7 +22,7 @@ for (const diff of ['easy', 'medium', 'hard']) {
   });
 }
 
-test('难度越高，给的数越少', () => {
+test('harder difficulties give fewer clues', () => {
   const avg = (d) => {
     let s = 0;
     for (let n = 0; n < 8; n++) s += generatePuzzle(d, mulberry32(n)).givens;
@@ -30,10 +30,10 @@ test('难度越高，给的数越少', () => {
   };
   const e = avg('easy'), m = avg('medium'), h = avg('hard');
   assert.ok(e > m && m > h, `${e} ${m} ${h}`);
-  assert.ok(h <= 32, `困难平均 ${h} 个数`);
+  assert.ok(h <= 32, `hard averages ${h} clues`);
 });
 
-test('每日一题：同一天同一道题，不同天不同', () => {
+test('daily puzzle: same day same puzzle, different days differ', () => {
   const a = generatePuzzle('easy', mulberry32(dailySeed('2026-12-15')));
   const b = generatePuzzle('easy', mulberry32(dailySeed('2026-12-15')));
   const c = generatePuzzle('easy', mulberry32(dailySeed('2026-12-16')));
@@ -41,7 +41,7 @@ test('每日一题：同一天同一道题，不同天不同', () => {
   assert.notDeepEqual(a.puzzle, c.puzzle);
 });
 
-test('求解器能识别多解和无解', () => {
+test('solver detects multiple and no solutions', () => {
   assert.equal(solve(new Array(81).fill(0), 2).count, 2);
   const bad = new Array(81).fill(0);
   bad[0] = 5;

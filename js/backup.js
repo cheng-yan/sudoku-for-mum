@@ -1,12 +1,12 @@
-// 进度备份：从 Google 表格恢复，或者保存 / 读取备份文件
+// Progress backup: restore from the Google Sheet, or save / load a backup file
 
 import { CONFIG } from './config.js';
 import { rebuildProgress } from './progress.js';
 import { syncEnabled, getCode, confirmSynced } from './sync.js';
 import { saveFamilyMessages } from './messages.js';
 
-// 把两边的记录合在一起（同一局只算一次），再重算进度。
-// 表格 / 备份文件里的放前面，它们带 ID，也是大家共用的那份。
+// Merge both sides (each game counted once) and rebuild progress.
+// Incoming records go first: they carry IDs and are the shared copy.
 export function mergeInto(progress, games) {
   return rebuildProgress([...games, ...progress.games]);
 }
@@ -18,7 +18,7 @@ export class PasscodeError extends Error {
   }
 }
 
-// 从表格读回全部记录，顺便读家人写的鼓励留言
+// Read all records back from the sheet, plus the family's encouragement messages
 export async function fetchSheetGames() {
   if (!syncEnabled()) throw new Error('还没有连接 Google 表格');
   const code = encodeURIComponent(getCode());

@@ -1,13 +1,13 @@
-// 设置：改这里就行
+// App settings: edit these
 
 export const CONFIG = {
-  // 首页问候里的称呼
+  // Name used in the home screen greeting
   playerName: '奶妮',
 
-  // 每日一题的难度：'easy'（简单）、'medium'（中等）或 'hard'（困难）
+  // Daily puzzle difficulty: 'easy', 'medium' or 'hard'
   dailyDifficulty: 'easy',
 
-  // Google Sheet 同步地址。按 docs/google-sheet-setup.md 部署好 Apps Script 后，
-  // 把“网页应用”的网址（以 /exec 结尾）贴在这里。留空就只存在本机。
+  // Google Sheet sync URL. After deploying Apps Script per docs/google-sheet-setup.md,
+  // paste the web app URL (ending in /exec) here. Leave empty to keep progress on the device only.
   sheetUrl: 'https://script.google.com/macros/s/AKfycbyvOk1u6jHv7hme72nPRvutxVNRDWp9-G0rt7g_QjBNLXdRntrIKKSu6COM_L4wgCvP/exec',
 };
