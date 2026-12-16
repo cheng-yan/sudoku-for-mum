@@ -12,7 +12,7 @@ import { candidates } from './grader.js';
 import { enqueue, flush, syncEnabled, pendingCount } from './sync.js';
 import { mergeInto, fetchSheetGames, downloadBackup, readBackupFile } from './backup.js';
 
-const APP_VERSION = '2026-12-16e';
+const APP_VERSION = '2026-12-16f';
 
 const KEYS = {
   current: 'sudoku.current',
