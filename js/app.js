@@ -9,7 +9,7 @@ import {
 import { enqueue, flush, syncEnabled, pendingCount } from './sync.js';
 import { mergeInto, fetchSheetGames, downloadBackup, readBackupFile } from './backup.js';
 
-const APP_VERSION = '2026-12-16b';
+const APP_VERSION = '2026-12-16c';
 
 const KEYS = {
   current: 'sudoku.current',
@@ -580,12 +580,13 @@ function toast(text, action = null, ms = 4000) {
 
 // ---------------- 备份和恢复 ----------------
 
-function applyRestored(next, source) {
+function applyRestored(next, source, found) {
   const added = next.games.length - progress.games.length;
   progress = next;
   save(KEYS.progress, progress);
   renderSettings();
-  toast(added > 0 ? `已从${source}恢复 ${added} 局记录 🎉` : `${source}里没有新的记录，进度已经是最新的`);
+  if (added > 0) toast(`已从${source}恢复 ${added} 局记录 🎉`);
+  else toast(`${source}里读到 ${found} 局，本机已有 ${progress.games.length} 局，没有新的记录`, null, 6000);
 }
 
 $('btn-restore').addEventListener('click', async () => {
@@ -594,7 +595,7 @@ $('btn-restore').addEventListener('click', async () => {
   btn.textContent = '☁️ 正在读取表格……';
   try {
     const games = await fetchSheetGames();
-    applyRestored(mergeInto(progress, games), '表格');
+    applyRestored(mergeInto(progress, games), '表格', games.length);
   } catch (e) {
     toast(navigator.onLine ? `恢复失败：${e.message}` : '没有网络，连上网再试试', null, 6000);
   } finally {
@@ -614,7 +615,7 @@ $('import-file').addEventListener('change', async (e) => {
   if (!file) return;
   try {
     const games = await readBackupFile(file);
-    applyRestored(mergeInto(progress, games), '备份文件');
+    applyRestored(mergeInto(progress, games), '备份文件', games.length);
   } catch (err) {
     toast(err.message, null, 6000);
   }

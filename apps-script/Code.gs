@@ -62,10 +62,10 @@ function doGet(e) {
     const rows = sheet.getRange(2, 1, last - 1, HEADERS.length).getValues();
     const diffKey = {};
     Object.keys(DIFF_LABEL).forEach(function (k) { diffKey[DIFF_LABEL[k]] = k; });
-    rows.forEach(function (r) {
-      const finished = r[1];
-      if (!(finished instanceof Date) || isNaN(finished.getTime())) return;
+    rows.forEach(function (r, i) {
       if (r[12] === '测试') return;
+      const finished = toDate_(r[1], r[0], i);
+      if (!finished) return;
       games.push({
         time: finished.toISOString(),
         difficulty: diffKey[r[2]] || r[2],
@@ -78,6 +78,49 @@ function doGet(e) {
     });
   }
   return json_({ ok: true, games: games });
+}
+
+// 表格里的时间可能是日期对象，也可能被存成了文字（跟表格的地区设置有关），两种都认
+function toDate_(value, dateCell, rowIndex) {
+  const d = asDate_(value);
+  if (d) return d;
+  // 实在读不出完成时间，就用“日期”那一列的中午，加上行号秒数避免撞在一起
+  const day = asDate_(dateCell);
+  if (!day) return null;
+  day.setHours(12, 0, rowIndex % 60, 0);
+  return day;
+}
+
+// 按表格自己的时区理解文字里的时间
+function mk_(y, mon, d, h, mi, sec) {
+  const p = function (n) { return (n < 10 ? '0' : '') + n; };
+  const text = y + '-' + p(mon) + '-' + p(d) + ' ' + p(h) + ':' + p(mi) + ':' + p(sec);
+  if (typeof Utilities !== 'undefined') {
+    return Utilities.parseDate(text, SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone(), 'yyyy-MM-dd HH:mm:ss');
+  }
+  return new Date(y, mon - 1, d, h, mi, sec);
+}
+
+function asDate_(v) {
+  if (v === '' || v === null || v === undefined) return null;
+  if (Object.prototype.toString.call(v) === '[object Date]' || typeof v.getTime === 'function') {
+    return isNaN(v.getTime()) ? null : new Date(v.getTime());
+  }
+  const s = String(v).trim();
+  // 12/16/2026 14:10:25 或 16/12/2026 14:10:25
+  let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+  if (m) {
+    let mon = Number(m[1]), day = Number(m[2]);
+    if (mon > 12) { const t = mon; mon = day; day = t; }
+    return mk_(Number(m[3]), mon, day, Number(m[4] || 12), Number(m[5] || 0), Number(m[6] || 0));
+  }
+  // 2026-12-16 或 2026-12-16 14:10:25
+  m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (m) {
+    return mk_(Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4] || 12), Number(m[5] || 0), Number(m[6] || 0));
+  }
+  const d = new Date(s);
+  return isNaN(d.getTime()) ? null : d;
 }
 
 function getSheet_() {
