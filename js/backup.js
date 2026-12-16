@@ -3,6 +3,7 @@
 import { CONFIG } from './config.js';
 import { rebuildProgress } from './progress.js';
 import { syncEnabled } from './sync.js';
+import { saveFamilyMessages } from './messages.js';
 
 // 把两边的记录合在一起（同一局只算一次），再重算进度。
 // 表格 / 备份文件里的放前面，它们带 ID，也是大家共用的那份。
@@ -10,6 +11,7 @@ export function mergeInto(progress, games) {
   return rebuildProgress([...games, ...progress.games]);
 }
 
+// 从表格读回全部记录，顺便读家人写的鼓励留言
 export async function fetchSheetGames() {
   if (!syncEnabled()) throw new Error('还没有连接 Google 表格');
   const res = await fetch(`${CONFIG.sheetUrl}?action=export&t=${Date.now()}`);
@@ -21,6 +23,7 @@ export async function fetchSheetGames() {
     throw new Error('表格接口是旧版本，请先按说明更新 Apps Script');
   }
   if (!data.ok || !Array.isArray(data.games)) throw new Error(data.error || '表格返回的数据不对');
+  if (Array.isArray(data.messages)) saveFamilyMessages(data.messages);
   return data.games;
 }
 

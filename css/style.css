@@ -214,7 +214,22 @@ button {
   min-width: 48px;
 }
 .game-title { font-weight: 700; font-size: 1.15em; }
-.timer { justify-self: end; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 1.05em; }
+.timer {
+  justify-self: end;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: 1.05em;
+  border: 2px solid var(--thin);
+  background: var(--card);
+  border-radius: 12px;
+  padding: 6px 10px;
+  min-height: 44px;
+}
+.freeze-text { margin: -4px 4px 14px; font-size: 0.85em; color: var(--muted); text-align: center; }
+.freeze-text:empty { display: none; }
+.cele-from { font-size: 0.8em; color: var(--muted); margin-top: -8px; margin-bottom: 12px; }
+.tools { gap: 6px; }
+.tool { font-size: 0.8em; }
 
 .board {
   display: grid;

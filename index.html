@@ -30,6 +30,7 @@
         <div class="muted">一共完成（局）</div>
       </div>
     </div>
+    <p id="freeze-text" class="freeze-text"></p>
 
     <div class="card">
       <div class="level-line">
@@ -65,7 +66,7 @@
     <div class="game-top">
       <button id="btn-back" class="top-btn">‹ 返回</button>
       <div id="game-title" class="game-title">简单</div>
-      <div id="timer" class="timer">0:00</div>
+      <button id="timer" class="timer" aria-label="暂停">⏸ <span id="timer-text">0:00</span></button>
     </div>
 
     <div id="board" class="board" role="grid" aria-label="数独棋盘"></div>
@@ -74,6 +75,7 @@
       <button class="tool" id="tool-undo"><span class="tool-icon">↩️</span><span>撤销</span></button>
       <button class="tool" id="tool-erase"><span class="tool-icon">⌫</span><span>擦除</span></button>
       <button class="tool" id="tool-notes"><span class="tool-icon">✏️</span><span>笔记 <b id="notes-state">关</b></span></button>
+      <button class="tool" id="tool-autonotes"><span class="tool-icon">🪄</span><span>填笔记</span></button>
       <button class="tool" id="tool-hint"><span class="tool-icon">💡</span><span>提示</span></button>
     </div>
 
@@ -96,7 +98,7 @@
         <button id="cal-next" class="top-btn">›</button>
       </div>
       <div id="calendar" class="calendar"></div>
-      <p class="muted small center">✓ 当天玩过 · ⭐ 当天做了每日一题</p>
+      <p class="muted small center">✓ 当天玩过 · ⭐ 做了每日一题 · 🛡 补签</p>
     </div>
 
     <div class="card">
@@ -172,6 +174,16 @@
       <div id="cele-stats" class="cele-stats"></div>
       <div id="cele-badges" class="cele-badges"></div>
       <button id="cele-home" class="big-btn primary">好的</button>
+    </div>
+  </div>
+
+  <!-- 暂停 -->
+  <div id="paused" class="overlay hidden">
+    <div class="celebrate-card">
+      <div class="celebrate-emoji">☕</div>
+      <h2>休息一下</h2>
+      <p class="cele-msg">计时已经停了，慢慢来～</p>
+      <button id="btn-resume" class="big-btn primary">继续做题</button>
     </div>
   </div>
 

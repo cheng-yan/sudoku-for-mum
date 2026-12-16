@@ -1,5 +1,5 @@
 // 离线可玩：先走网络拿最新版本，断网时用缓存
-const CACHE = 'naini-sudoku-v5';
+const CACHE = 'naini-sudoku-v6';
 const FILES = [
   './',
   'index.html',
@@ -10,6 +10,8 @@ const FILES = [
   'js/progress.js',
   'js/sync.js',
   'js/backup.js',
+  'js/grader.js',
+  'js/messages.js',
   'manifest.webmanifest',
   'icons/icon.svg',
   'icons/icon-192.png',
