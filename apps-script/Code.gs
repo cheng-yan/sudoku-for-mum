@@ -14,6 +14,7 @@ function doPost(e) {
   lock.waitLock(10000);
   try {
     const data = JSON.parse(e.postData.contents);
+    if (!checkCode_(data.code)) return json_({ ok: false, error: 'passcode' });
     const sheet = getSheet_();
 
     // 同一条记录重发时不重复写
@@ -56,6 +57,7 @@ function doGet(e) {
   if (action !== 'export') {
     return ContentService.createTextOutput('奶妮数独同步接口正常 ✅');
   }
+  if (!checkCode_(e.parameter.code)) return json_({ ok: false, error: 'passcode' });
   const sheet = getSheet_();
   const last = sheet.getLastRow();
   const games = [];
@@ -127,6 +129,19 @@ function asDate_(v) {
   return isNaN(d.getTime()) ? null : d;
 }
 
+// 同步密码：在 Apps Script 左边“项目设置”（齿轮）→“脚本属性”里加一个 PASSCODE。
+// 没设置就不检查。10 分钟内输错 20 次会暂时锁住，防止有人乱试。
+function checkCode_(code) {
+  const want = PropertiesService.getScriptProperties().getProperty('PASSCODE');
+  if (!want) return true;
+  const cache = CacheService.getScriptCache();
+  const fails = Number(cache.get('passcode_fails') || 0);
+  if (fails >= 20) return false;
+  if (String(code || '').trim() === String(want).trim()) return true;
+  cache.put('passcode_fails', String(fails + 1), 600);
+  return false;
+}
+
 // “留言”工作表：A 列每行一句，妈妈通关时随机显示一句
 function getMessages_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -174,5 +189,6 @@ function testWrite() {
     id: 'test-' + Date.now(), date: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'),
     time: new Date().toISOString(), difficulty: 'easy', daily: true, seconds: 425, hints: 1, mistakes: 0,
     xp: 20, streak: 1, total: 1, level: 1, player: '测试',
+    code: PropertiesService.getScriptProperties().getProperty('PASSCODE'),
   }) } });
 }

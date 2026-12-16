@@ -9,10 +9,10 @@ import {
 } from './progress.js';
 import { pickMessage } from './messages.js';
 import { candidates } from './grader.js';
-import { enqueue, flush, syncEnabled, pendingCount } from './sync.js';
-import { mergeInto, fetchSheetGames, downloadBackup, readBackupFile } from './backup.js';
+import { enqueue, flush, syncEnabled, pendingCount, getCode, setCode } from './sync.js';
+import { mergeInto, fetchSheetGames, downloadBackup, readBackupFile, PasscodeError } from './backup.js';
 
-const APP_VERSION = '2026-12-16f';
+const APP_VERSION = '2026-12-16g';
 
 const KEYS = {
   current: 'sudoku.current',
@@ -397,6 +397,8 @@ function checkWin() {
   });
 
   setTimeout(() => celebrate(result), 350);
+  // 过一会儿从表格读一次，确认这局已经写进去了
+  setTimeout(() => pullFromSheet(true), 5000);
 }
 
 function celebrate(result) {
@@ -566,6 +568,8 @@ function renderSettings() {
     $('sync-status').textContent = `本机有 ${n} 局记录。可以保存一个备份文件，换手机时用它恢复。`;
   }
   $('btn-restore').classList.toggle('hidden', !syncEnabled());
+  $('btn-passcode').classList.toggle('hidden', !syncEnabled());
+  $('btn-passcode').textContent = getCode() ? '🔒 修改同步密码' : '🔒 输入同步密码';
   renderInstall();
   $('app-version').textContent = `版本 ${APP_VERSION}`;
 }
@@ -627,7 +631,8 @@ $('btn-restore').addEventListener('click', async () => {
     const games = await fetchSheetGames();
     applyRestored(mergeInto(progress, games), '表格', games.length);
   } catch (e) {
-    toast(navigator.onLine ? `恢复失败：${e.message}` : '没有网络，连上网再试试', null, 6000);
+    if (e instanceof PasscodeError) askPasscode(true);
+    else toast(navigator.onLine ? `恢复失败：${e.message}` : '没有网络，连上网再试试', null, 6000);
   } finally {
     btn.disabled = false;
     btn.textContent = '☁️ 从 Google 表格恢复进度';
@@ -651,6 +656,51 @@ $('import-file').addEventListener('change', async (e) => {
   }
 });
 
+// ---------------- 同步密码 ----------------
+
+let passcodeSkipped = false;
+
+function askPasscode(wrongBefore) {
+  $('passcode-input').value = '';
+  $('passcode-error').textContent = wrongBefore && getCode() ? '密码不对，再试一次' : '';
+  $('passcode').classList.remove('hidden');
+  setTimeout(() => $('passcode-input').focus(), 50);
+}
+
+async function submitPasscode() {
+  const code = $('passcode-input').value.trim();
+  if (!code) return;
+  setCode(code);
+  const btn = $('passcode-ok');
+  btn.disabled = true;
+  btn.textContent = '检查中…';
+  try {
+    await fetchSheetGames();
+    $('passcode').classList.add('hidden');
+    toast('密码正确，已经连上家里的表格 ☁️');
+    await flush();
+    pullFromSheet(true);
+  } catch (e) {
+    if (e instanceof PasscodeError) {
+      $('passcode-error').textContent = '密码不对，再试一次';
+      $('passcode-input').value = '';
+    } else {
+      $('passcode-error').textContent = navigator.onLine ? `出错了：${e.message}` : '没有网络，连上网再试';
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '确定';
+  }
+}
+
+$('passcode-ok').addEventListener('click', submitPasscode);
+$('passcode-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitPasscode(); });
+$('passcode-skip').addEventListener('click', () => {
+  passcodeSkipped = true;
+  $('passcode').classList.add('hidden');
+});
+$('btn-passcode').addEventListener('click', () => askPasscode(false));
+
 // 多台设备（比如 iPad 和 iPhone）共用一份进度：
 // 打开 app、或者切回 app 时，把表格里其他设备的记录合并进来
 let lastPull = 0;
@@ -663,6 +713,7 @@ async function pullFromSheet(force = false) {
   lastPull = Date.now();
   try {
     const games = await fetchSheetGames();
+    flush();
     const before = progress.games.length;
     const merged = mergeInto(progress, games);
     const added = merged.games.length - before;
@@ -679,8 +730,9 @@ async function pullFromSheet(force = false) {
     if ($('progress').classList.contains('active')) renderProgress();
     if ($('settings').classList.contains('active')) renderSettings();
     toast(`已同步其他设备上的 ${added} 局记录 ☁️`);
-  } catch {
-    // 安静失败，下次打开再试；设置页里还能手动恢复
+  } catch (e) {
+    // 需要密码：问一次（这次打开 app 里点了“先跳过”就不再问）；其他错误安静失败，下次再试
+    if (e instanceof PasscodeError && !passcodeSkipped) askPasscode(false);
   } finally {
     pulling = false;
   }
@@ -811,7 +863,6 @@ document.addEventListener('keydown', (e) => {
 
 applySettings();
 show('home');
-flush();
 
 pullFromSheet(true);
 
